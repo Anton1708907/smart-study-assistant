@@ -1,0 +1,22 @@
+# База даних
+*.db
+*.sqlite3
+
+# Секрети
+.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+venv/
+env/
+.venv/
+
+# IDE
+.idea/
+.vscode/
+*.egg-info/
+
+# ngrok
+.ngrok/

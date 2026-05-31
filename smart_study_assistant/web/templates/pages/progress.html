@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Прогрес — Smart Study</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<header class="bg-indigo-700 text-white py-4 px-6 shadow">
+  <div class="max-w-3xl mx-auto flex items-center gap-3">
+    <span class="text-2xl">📊</span>
+    <div>
+      <h1 class="font-bold text-lg">Мій прогрес</h1>
+      <p class="text-indigo-200 text-sm">@{{ user.username or user.telegram_id }}</p>
+    </div>
+  </div>
+</header>
+
+<div class="max-w-3xl mx-auto px-6 py-6 space-y-6">
+
+  <!-- Summary cards -->
+  <div class="grid grid-cols-3 gap-4">
+    <div class="bg-white rounded-xl shadow-sm p-5 text-center">
+      <div class="text-3xl font-bold text-indigo-600">{{ total_tests }}</div>
+      <div class="text-gray-500 text-sm mt-1">Тестів пройдено</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm p-5 text-center">
+      <div class="text-3xl font-bold text-green-600">{{ avg_score }}%</div>
+      <div class="text-gray-500 text-sm mt-1">Середній результат</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm p-5 text-center">
+      <div class="text-3xl font-bold text-purple-600">{{ materials | length }}</div>
+      <div class="text-gray-500 text-sm mt-1">Матеріалів</div>
+    </div>
+  </div>
+
+  {% if stats %}
+  <!-- Chart -->
+  <div class="bg-white rounded-xl shadow-sm p-6">
+    <h2 class="font-semibold text-gray-700 mb-4">Результати по тестах</h2>
+    <canvas id="progressChart" height="120"></canvas>
+  </div>
+
+  <!-- History -->
+  <div class="bg-white rounded-xl shadow-sm p-6">
+    <h2 class="font-semibold text-gray-700 mb-4">Історія тестів</h2>
+    <div class="space-y-3">
+      {% for s in stats %}
+      <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+        <div>
+          <p class="text-sm font-medium text-gray-800">{{ s.title }}</p>
+          <p class="text-xs text-gray-500">{{ s.date }}</p>
+        </div>
+        <div class="text-right">
+          <span class="text-sm font-bold {% if s.percent >= 80 %}text-green-600{% elif s.percent >= 50 %}text-yellow-600{% else %}text-red-600{% endif %}">
+            {{ s.percent }}%
+          </span>
+          <p class="text-xs text-gray-500">{{ s.score }}/{{ s.total }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="bg-white rounded-xl shadow-sm p-12 text-center text-gray-400">
+    <div class="text-4xl mb-3">📚</div>
+    <p>Ще немає результатів. Пройди тест!</p>
+  </div>
+  {% endif %}
+
+  <!-- Materials -->
+  {% if materials %}
+  <div class="bg-white rounded-xl shadow-sm p-6">
+    <h2 class="font-semibold text-gray-700 mb-4">Мої матеріали</h2>
+    <div class="space-y-2">
+      {% for m in materials %}
+      <a href="/m/{{ m.uuid }}" class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-indigo-50 transition-colors">
+        <span class="text-sm text-gray-800">{{ m.title }}</span>
+        <span class="text-xs text-indigo-500">{{ m.created_at.strftime('%d.%m.%Y') }} →</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{% if stats %}
+<script>
+const labels = {{ stats | map(attribute='title') | list | tojson }};
+const scores = {{ stats | map(attribute='percent') | list | tojson }};
+const ctx = document.getElementById('progressChart').getContext('2d');
+new Chart(ctx, {
+  type: 'bar',
+  data: {
+    labels: labels.map(l => l.length > 20 ? l.slice(0,20)+'…' : l),
+    datasets: [{ label: 'Результат %', data: scores, backgroundColor: '#6366f1', borderRadius: 6 }]
+  },
+  options: {
+    plugins: { legend: { display: false } },
+    scales: { y: { min: 0, max: 100, ticks: { callback: v => v + '%' } } }
+  }
+});
+</script>
+{% endif %}
+</body>
+</html>

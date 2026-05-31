@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мої картки — Smart Study</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>if(localStorage.getItem('darkMode')==='true')document.documentElement.classList.add('dark');</script>
+<style>
+  .dark body{background:#0f172a;color:#e2e8f0}
+  .dark .card{background:#1e293b!important;border-color:#334155!important}
+  .dark .bg-white{background:#1e293b!important}
+  .dark .bg-gray-50{background:#0f172a!important}
+  .dark .bg-gray-100{background:#1e293b!important}
+  .dark .border-gray-100,.dark .border-gray-200{border-color:#334155!important}
+  .dark .text-gray-800{color:#e2e8f0!important}
+  .dark .text-gray-700{color:#cbd5e1!important}
+  .dark .text-gray-600{color:#94a3b8!important}
+  .dark .text-gray-500{color:#64748b!important}
+  .dark input,.dark textarea{background:#0f172a!important;color:#e2e8f0!important;border-color:#334155!important}
+  .dark .sidebar-item:hover,.dark .sidebar-item.active{background:#312e81!important}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+  .toast{animation:fadeIn .25s ease;border-radius:12px;padding:10px 16px;font-size:13px;color:white}
+  .card-inner{transition:transform .5s;transform-style:preserve-3d}
+  .card-flipped .card-inner{transform:rotateY(180deg)}
+  .card-front,.card-back{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+  .card-back{transform:rotateY(180deg)}
+  .sidebar-item{transition:background .15s;border-radius:10px;padding:8px 12px;cursor:pointer;font-size:13px}
+  .sidebar-item:hover{background:#eef2ff}
+  .sidebar-item.active{background:#eef2ff;color:#4338ca;font-weight:500}
+</style>
+{% include 'components/base.html' %}
+</head>
+<body class="bg-gray-50 min-h-screen">
+<div id="toasts" class="fixed top-4 right-4 z-50 space-y-2 pointer-events-none max-w-xs"></div>
+
+<!-- Create card modal -->
+<div id="card-modal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center px-4">
+  <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-md shadow-xl">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="font-bold text-gray-800" id="card-modal-title">➕ Нова картка</h3>
+      <button onclick="closeCardModal()" class="text-gray-400 text-xl">✕</button>
+    </div>
+    <input type="hidden" id="edit-card-id">
+    <div class="space-y-3 mb-4">
+      <div>
+        <label class="text-xs font-medium text-gray-500 uppercase tracking-wide">Питання / Термін</label>
+        <textarea id="card-front" rows="2" placeholder="Що таке..."
+          class="w-full mt-1 px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-indigo-400 resize-none"></textarea>
+      </div>
+      <div>
+        <label class="text-xs font-medium text-gray-500 uppercase tracking-wide">Відповідь / Визначення</label>
+        <textarea id="card-back" rows="3" placeholder="Це..."
+          class="w-full mt-1 px-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:border-indigo-400 resize-none"></textarea>
+      </div>
+      <div>
+        <label class="text-xs font-medium text-gray-500 uppercase tracking-wide">Колекція (необов'язково)</label>
+        <select id="card-collection"
+          class="w-full mt-1 px-4 py-2.5 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-indigo-400">
+          <option value="">— Без колекції —</option>
+          {% for cd in coll_data %}
+          <option value="{{ cd.collection.id }}">{{ cd.collection.title }}</option>
+          {% endfor %}
+        </select>
+      </div>
+    </div>
+    <div class="flex gap-3">
+      <button onclick="closeCardModal()" class="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">Скасувати</button>
+      <button onclick="saveCard()" class="flex-1 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-medium hover:bg-indigo-700">Зберегти</button>
+    </div>
+  </div>
+</div>
+
+<!-- Create collection modal -->
+<div id="coll-modal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center px-4">
+  <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-sm shadow-xl">
+    <h3 class="font-bold text-gray-800 text-lg mb-4">📚 Нова колекція</h3>
+    <input id="coll-title" type="text" placeholder="Назва колекції"
+      class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm mb-3 focus:outline-none focus:border-indigo-400">
+    <textarea id="coll-desc" placeholder="Опис (необов'язково)" rows="2"
+      class="w-full px-4 py-2.5 border border-gray-200 rounded-xl text-sm mb-4 resize-none focus:outline-none focus:border-indigo-400"></textarea>
+    <div class="flex gap-3">
+      <button onclick="document.getElementById('coll-modal').classList.add('hidden')"
+        class="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">Скасувати</button>
+      <button onclick="createCollection()"
+        class="flex-1 py-2.5 bg-green-600 text-white rounded-xl text-sm font-medium hover:bg-green-700">Створити</button>
+    </div>
+  </div>
+</div>
+
+<!-- Move to collection modal -->
+<div id="move-modal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center px-4">
+  <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-sm shadow-xl">
+    <h3 class="font-bold text-gray-800 text-lg mb-4">📂 Перемістити до колекції</h3>
+    <div id="move-list" class="space-y-2 mb-4 max-h-56 overflow-y-auto"></div>
+    <button onclick="document.getElementById('move-modal').classList.add('hidden')"
+      class="w-full py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">Закрити</button>
+  </div>
+</div>
+
+<!-- Study mode -->
+<div id="study-mode" class="hidden fixed inset-0 bg-gray-900/95 z-50 flex flex-col items-center justify-center px-4">
+  <div class="w-full max-w-lg">
+    <div class="flex items-center justify-between text-white mb-4">
+      <span id="study-counter" class="text-sm opacity-70"></span>
+      <button onclick="exitStudy()" class="text-white opacity-70 hover:opacity-100 text-sm">✕ Вийти</button>
+    </div>
+    <div class="relative cursor-pointer select-none" style="height:240px" id="study-card" onclick="flipStudyCard()">
+      <div class="card-inner w-full h-full relative">
+        <div class="card-front absolute inset-0 bg-white rounded-2xl flex flex-col items-center justify-center p-8">
+          <p class="text-[10px] uppercase tracking-widest text-indigo-300 mb-3">Питання</p>
+          <p class="text-gray-800 text-center font-medium text-lg" id="study-front"></p>
+          <button onclick="event.stopPropagation();speakStudy('front')" class="mt-4 text-xs text-gray-300 hover:text-indigo-500">🔊</button>
+        </div>
+        <div class="card-back absolute inset-0 bg-gradient-to-br from-indigo-600 to-purple-700 rounded-2xl flex flex-col items-center justify-center p-8">
+          <p class="text-[10px] uppercase tracking-widest text-indigo-200 mb-3">Відповідь</p>
+          <p class="text-white text-center text-sm leading-relaxed" id="study-back"></p>
+          <button onclick="event.stopPropagation();speakStudy('back')" class="mt-4 text-xs text-indigo-200 hover:text-white">🔊</button>
+        </div>
+      </div>
+    </div>
+    <p class="text-center text-white/50 text-xs mt-3 mb-5">Натисни на картку щоб перевернути</p>
+    <div class="flex gap-2">
+      <button onclick="studyPrev()" class="flex-1 py-3 bg-white/10 text-white rounded-xl text-sm hover:bg-white/20">← Назад</button>
+      <button onclick="studyNext()" class="flex-1 py-3 bg-indigo-600 text-white rounded-xl text-sm hover:bg-indigo-700">Далі →</button>
+    </div>
+  </div>
+</div>
+
+<!-- Header -->
+<header class="bg-white border-b border-gray-100 sticky top-0 z-20">
+  <div class="max-w-5xl mx-auto px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <a href="/dashboard?token={{ token }}" class="text-gray-400 hover:text-indigo-600">←</a>
+      <span class="font-bold text-gray-800">📇 Моя бібліотека карток</span>
+      <span class="text-xs bg-indigo-100 text-indigo-600 px-2 py-0.5 rounded-full font-medium">{{ total }}</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <a href="/groups?token={{ token }}" class="px-3 py-1.5 text-sm text-gray-600 hover:text-indigo-600 font-medium">📂 Групи</a>
+      <button onclick="openNewCard()"
+        class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-sm font-medium hover:bg-indigo-700">
+        ➕ Нова картка
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="max-w-5xl mx-auto px-4 py-6 flex gap-6">
+
+  <!-- Sidebar -->
+  <aside class="w-52 flex-shrink-0 hidden md:block">
+    <div class="bg-white rounded-2xl border border-gray-100 p-3">
+      <!-- All cards -->
+      <button onclick="filterBy(null)" id="filter-all"
+        class="sidebar-item active w-full text-left flex items-center justify-between mb-1">
+        <span>📇 Всі картки</span>
+        <span class="text-xs text-gray-400">{{ total }}</span>
+      </button>
+      <!-- Uncollected -->
+      {% if uncollected %}
+      <button onclick="filterBy('none')" id="filter-none"
+        class="sidebar-item w-full text-left flex items-center justify-between mb-1">
+        <span>📌 Без колекції</span>
+        <span class="text-xs text-gray-400">{{ uncollected|length }}</span>
+      </button>
+      {% endif %}
+
+      <div class="border-t border-gray-100 my-2"></div>
+      <p class="text-[10px] uppercase tracking-widest text-gray-400 px-3 mb-2">Колекції</p>
+
+      {% for cd in coll_data %}
+      <button onclick="filterBy({{ cd.collection.id }})" id="filter-{{ cd.collection.id }}"
+        class="sidebar-item w-full text-left flex items-center justify-between group mb-1">
+        <span class="truncate">📚 {{ cd.collection.title }}</span>
+        <span class="text-xs text-gray-400">{{ cd.count }}</span>
+      </button>
+      {% endfor %}
+
+      <div class="border-t border-gray-100 my-2"></div>
+      <button onclick="document.getElementById('coll-modal').classList.remove('hidden')"
+        class="sidebar-item w-full text-left text-indigo-600 hover:bg-indigo-50">
+        ➕ Нова колекція
+      </button>
+    </div>
+  </aside>
+
+  <!-- Main area -->
+  <main class="flex-1 min-w-0">
+
+    <!-- Toolbar -->
+    <div class="flex items-center gap-2 mb-4">
+      <input type="text" placeholder="🔍 Пошук карток..." id="fc-search"
+        oninput="filterCards(this.value)"
+        class="flex-1 px-4 py-2 border border-gray-200 rounded-xl text-sm bg-white focus:outline-none focus:border-indigo-400">
+      <button onclick="startStudy()" id="study-btn"
+        class="px-4 py-2 bg-green-600 text-white rounded-xl text-sm font-medium hover:bg-green-700">
+        🎓 Вивчати
+      </button>
+    </div>
+
+    <!-- Cards grid -->
+    <div id="cards-grid" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+      {% for cd in coll_data %}
+        {% for fc in cd.cards %}
+        <div class="fc-item card bg-white border border-gray-100 rounded-2xl p-4 hover:border-indigo-200 transition-all"
+             data-id="{{ fc.id }}" data-coll="{{ fc.collection_id or 'none' }}"
+             data-front="{{ fc.front_text }}" data-back="{{ fc.back_text }}">
+          <p class="font-medium text-gray-800 text-sm mb-1 line-clamp-2">{{ fc.front_text }}</p>
+          <p class="text-gray-500 text-xs line-clamp-2 mb-3">{{ fc.back_text }}</p>
+          <div class="flex items-center justify-between">
+            <span class="text-[10px] text-indigo-400 font-medium">📚 {{ cd.collection.title }}</span>
+            <div class="flex gap-1">
+              <button onclick="moveCard({{ fc.id }})" class="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-indigo-500 text-xs" title="Перемістити">📂</button>
+              <button onclick="editCard({{ fc.id }},'{{ fc.front_text|replace("'","\\'") }}','{{ fc.back_text|replace("'","\\'") }}')"
+                class="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-indigo-500 text-xs" title="Редагувати">✏️</button>
+              <button onclick="deleteCard({{ fc.id }},this)"
+                class="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 text-xs" title="Видалити">🗑</button>
+            </div>
+          </div>
+        </div>
+        {% endfor %}
+      {% endfor %}
+      {% for fc in uncollected %}
+      <div class="fc-item card bg-white border border-gray-100 rounded-2xl p-4 hover:border-indigo-200 transition-all"
+           data-id="{{ fc.id }}" data-coll="none"
+           data-front="{{ fc.front_text }}" data-back="{{ fc.back_text }}">
+        <p class="font-medium text-gray-800 text-sm mb-1 line-clamp-2">{{ fc.front_text }}</p>
+        <p class="text-gray-500 text-xs line-clamp-2 mb-3">{{ fc.back_text }}</p>
+        <div class="flex items-center justify-between">
+          <span class="text-[10px] text-gray-400">📌 Без колекції</span>
+          <div class="flex gap-1">
+            <button onclick="moveCard({{ fc.id }})" class="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-indigo-500 text-xs">📂</button>
+            <button onclick="editCard({{ fc.id }},'{{ fc.front_text|replace("'","\\'") }}','{{ fc.back_text|replace("'","\\'") }}')"
+              class="p-1.5 rounded-lg hover:bg-gray-100 text-gray-400 hover:text-indigo-500 text-xs">✏️</button>
+            <button onclick="deleteCard({{ fc.id }},this)"
+              class="p-1.5 rounded-lg hover:bg-red-50 text-gray-400 hover:text-red-500 text-xs">🗑</button>
+          </div>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+
+    {% if not total %}
+    <div class="text-center py-16 bg-white rounded-2xl border border-gray-100">
+      <div class="text-5xl mb-3">📭</div>
+      <p class="font-medium text-gray-700 mb-2">Бібліотека порожня</p>
+      <p class="text-sm text-gray-400 mb-5">Створи першу картку або додай згенеровані з матеріалів</p>
+      <button onclick="openNewCard()"
+        class="px-6 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-medium hover:bg-indigo-700">
+        ➕ Створити картку
+      </button>
+    </div>
+    {% endif %}
+  </main>
+</div>
+
+<script>
+const TOKEN = "{{ token }}";
+const COLLECTIONS = [{% for cd in coll_data %}{id:{{ cd.collection.id }},title:{{ cd.collection.title|tojson }}},{% endfor %}];
+let activeColl = null;
+let studyCards = [], studyIdx = 0, studyFlipped = false;
+let moveCardId = null;
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function toast(msg,type='success'){
+  const c={success:'bg-green-500',error:'bg-red-500',info:'bg-indigo-500'};
+  const el=document.createElement('div');
+  el.className=`toast pointer-events-auto shadow-lg ${c[type]||c.info}`;
+  el.textContent=msg;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(()=>el.remove(),2500);
+}
+
+// ── Filter ────────────────────────────────────────────────────────────────────
+function filterBy(collId){
+  activeColl=collId;
+  document.querySelectorAll('.sidebar-item').forEach(b=>b.classList.remove('active'));
+  const key = collId===null?'filter-all':collId==='none'?'filter-none':'filter-'+collId;
+  document.getElementById(key)?.classList.add('active');
+  document.querySelectorAll('.fc-item').forEach(el=>{
+    if(collId===null) el.style.display='';
+    else if(collId==='none') el.style.display=el.dataset.coll==='none'?'':'none';
+    else el.style.display=el.dataset.coll==String(collId)?'':'none';
+  });
+}
+function filterCards(val){
+  const v=val.toLowerCase();
+  document.querySelectorAll('.fc-item').forEach(el=>{
+    const match=(el.dataset.front+el.dataset.back).toLowerCase().includes(v);
+    el.style.display=match?'':'none';
+  });
+}
+
+// ── Card CRUD ─────────────────────────────────────────────────────────────────
+function openNewCard(){
+  document.getElementById('card-modal-title').textContent='➕ Нова картка';
+  document.getElementById('edit-card-id').value='';
+  document.getElementById('card-front').value='';
+  document.getElementById('card-back').value='';
+  document.getElementById('card-collection').value='';
+  document.getElementById('card-modal').classList.remove('hidden');
+}
+function closeCardModal(){ document.getElementById('card-modal').classList.add('hidden'); }
+
+function editCard(id,front,back){
+  document.getElementById('card-modal-title').textContent='✏️ Редагувати картку';
+  document.getElementById('edit-card-id').value=id;
+  document.getElementById('card-front').value=front;
+  document.getElementById('card-back').value=back;
+  document.getElementById('card-modal').classList.remove('hidden');
+}
+
+async function saveCard(){
+  const id=document.getElementById('edit-card-id').value;
+  const front=document.getElementById('card-front').value.trim();
+  const back=document.getElementById('card-back').value.trim();
+  const coll=document.getElementById('card-collection').value;
+  if(!front||!back){toast('Заповни обидва поля','error');return;}
+  if(id){
+    await fetch(`/api/my-flashcards/${id}`,{method:'PUT',
+      headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},
+      body:JSON.stringify({front,back,collection_id:coll||null})});
+    toast('✅ Картку оновлено');
+  } else {
+    await fetch('/api/my-flashcards',{method:'POST',
+      headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},
+      body:JSON.stringify({front,back,collection_id:coll||null})});
+    toast('✅ Картку додано');
+  }
+  closeCardModal();
+  setTimeout(()=>location.reload(),600);
+}
+
+async function deleteCard(id,btn){
+  if(!confirm('Видалити картку?')) return;
+  await fetch(`/api/my-flashcards/${id}`,{method:'DELETE',headers:{'ngrok-skip-browser-warning':'true'}});
+  btn.closest('.fc-item').remove();
+  toast('🗑 Видалено');
+}
+
+// ── Move to collection ────────────────────────────────────────────────────────
+function moveCard(id){
+  moveCardId=id;
+  const list=document.getElementById('move-list');
+  list.innerHTML=`<button onclick="doMove(null)"
+    class="w-full text-left px-4 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-500 hover:bg-gray-50 mb-1">
+    📌 Без колекції
+  </button>`+COLLECTIONS.map(c=>`
+    <button onclick="doMove(${c.id})"
+      class="w-full text-left px-4 py-2.5 rounded-xl border border-gray-200 text-sm text-gray-700 hover:border-indigo-400 hover:bg-indigo-50 mb-1">
+      📚 ${c.title}
+    </button>`).join('');
+  document.getElementById('move-modal').classList.remove('hidden');
+}
+async function doMove(collId){
+  await fetch(`/api/my-flashcards/${moveCardId}`,{method:'PUT',
+    headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},
+    body:JSON.stringify({collection_id:collId})});
+  document.getElementById('move-modal').classList.add('hidden');
+  toast('✅ Переміщено');
+  setTimeout(()=>location.reload(),600);
+}
+
+// ── Collections ───────────────────────────────────────────────────────────────
+async function createCollection(){
+  const title=document.getElementById('coll-title').value.trim();
+  if(!title){toast('Введи назву','error');return;}
+  const r=await fetch('/api/collections',{method:'POST',
+    headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},
+    body:JSON.stringify({title,description:document.getElementById('coll-desc').value})});
+  if((await r.json()).ok){toast('📚 Колекцію створено');setTimeout(()=>location.reload(),700);}
+}
+
+// ── Study mode ────────────────────────────────────────────────────────────────
+function startStudy(){
+  studyCards=[...document.querySelectorAll('.fc-item')]
+    .filter(el=>el.style.display!=='none')
+    .map(el=>({front:el.dataset.front,back:el.dataset.back}));
+  if(!studyCards.length){toast('Немає карток для вивчення','info');return;}
+  studyIdx=0;studyFlipped=false;
+  document.getElementById('study-mode').classList.remove('hidden');
+  renderStudy();
+}
+function renderStudy(){
+  const c=studyCards[studyIdx];
+  document.getElementById('study-front').textContent=c.front;
+  document.getElementById('study-back').textContent=c.back;
+  document.getElementById('study-counter').textContent=`${studyIdx+1}/${studyCards.length}`;
+  document.getElementById('study-card').classList.remove('card-flipped');
+  studyFlipped=false;
+}
+function flipStudyCard(){studyFlipped=!studyFlipped;document.getElementById('study-card').classList.toggle('card-flipped',studyFlipped);}
+function studyNext(){studyIdx=(studyIdx+1)%studyCards.length;renderStudy();}
+function studyPrev(){studyIdx=(studyIdx-1+studyCards.length)%studyCards.length;renderStudy();}
+function exitStudy(){document.getElementById('study-mode').classList.add('hidden');}
+function speakStudy(side){
+  const text=side==='front'?document.getElementById('study-front').textContent:document.getElementById('study-back').textContent;
+  if(!text||!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const u=new SpeechSynthesisUtterance(text);
+  u.lang=/[а-яіїєА-ЯІЇЄ]/.test(text)?'uk-UA':'en-US';
+  window.speechSynthesis.speak(u);
+}
+</script>
+</body></html>

@@ -1,0 +1,175 @@
+<!--
+  LUMIO — Smart Study Mascot
+  An SVG fox-like digital companion. Inline, no external deps.
+  Usage: {% include 'components/lumio.html' %}
+  States via JS: lumio.setState('happy'|'thinking'|'celebrating'|'idle'|'sleeping'|'encouraging')
+-->
+<style>
+.lumio-wrap{position:relative;display:inline-flex;align-items:flex-end;justify-content:center}
+.lumio-svg{transition:transform .3s ease}
+.lumio-wrap:hover .lumio-svg{transform:scale(1.05) rotate(-2deg)}
+/* Idle bob */
+@keyframes lumio-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+/* Celebrate jump */
+@keyframes lumio-jump{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-14px) scale(1.08)}70%{transform:translateY(-6px) scale(.97)}}
+/* Thinking tilt */
+@keyframes lumio-think{0%,100%{transform:rotate(0)}50%{transform:rotate(6deg)}}
+/* Sleeping breathe */
+@keyframes lumio-sleep{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.96)}}
+/* Encouraging pulse */
+@keyframes lumio-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+/* Tail wag */
+@keyframes lumio-tail{0%,100%{transform:rotate(0)}30%{transform:rotate(12deg)}70%{transform:rotate(-8deg)}}
+/* Eye blink */
+@keyframes lumio-blink{0%,90%,100%{scaleY:1}95%{transform:scaleY(.05)}}
+/* XP float */
+@keyframes xp-float{0%{opacity:0;transform:translateY(0) scale(.8)}20%{opacity:1;transform:translateY(-8px) scale(1.1)}80%{opacity:1;transform:translateY(-32px)}100%{opacity:0;transform:translateY(-48px) scale(.9)}}
+.xp-float-el{position:absolute;top:-8px;left:50%;transform:translateX(-50%);
+  font-size:13px;font-weight:700;color:#6366f1;pointer-events:none;
+  animation:xp-float 1.4s ease forwards}
+/* Speech bubble */
+.lumio-bubble{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  background:white;border:1.5px solid #e2e8f0;border-radius:12px;
+  padding:7px 12px;font-size:12px;font-weight:500;color:#374151;
+  white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.1);
+  animation:fadeIn .25s ease;pointer-events:none;z-index:10}
+.dark .lumio-bubble{background:#1f2937;border-color:#374151;color:#e2e8f0}
+.lumio-bubble::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);
+  border:6px solid transparent;border-top-color:white}
+.dark .lumio-bubble::after{border-top-color:#1f2937}
+@keyframes fadeIn{from{opacity:0;transform:translateX(-50%) translateY(4px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+</style>
+
+<!-- Lumio SVG — scalable via width/height on wrapper -->
+<template id="lumio-template">
+<div class="lumio-wrap" id="lumio-root">
+  <div id="lumio-bubble-wrap"></div>
+  <svg id="lumio-svg" class="lumio-svg" width="72" height="80" viewBox="0 0 72 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <!-- Tail -->
+    <g id="lumio-tail" style="transform-origin:20px 62px">
+      <ellipse cx="16" cy="65" rx="11" ry="7" fill="#f97316" transform="rotate(-20 16 65)"/>
+      <ellipse cx="16" cy="65" rx="7" ry="4" fill="#fed7aa" transform="rotate(-20 16 65)"/>
+    </g>
+    <!-- Body -->
+    <ellipse cx="36" cy="56" rx="20" ry="18" fill="#f97316"/>
+    <ellipse cx="36" cy="58" rx="13" ry="11" fill="#fed7aa"/>
+    <!-- Legs -->
+    <rect x="20" y="68" width="9" height="10" rx="4" fill="#f97316"/>
+    <rect x="43" y="68" width="9" height="10" rx="4" fill="#f97316"/>
+    <!-- Paws -->
+    <ellipse cx="24" cy="78" rx="6" ry="3.5" fill="#fb923c"/>
+    <ellipse cx="48" cy="78" rx="6" ry="3.5" fill="#fb923c"/>
+    <!-- Head -->
+    <ellipse cx="36" cy="34" rx="18" ry="17" fill="#f97316"/>
+    <!-- Ears -->
+    <polygon points="18,22 12,6 26,16" fill="#f97316"/>
+    <polygon points="54,22 60,6 46,16" fill="#f97316"/>
+    <polygon points="19,21 14,9 25,17" fill="#fda4af"/>
+    <polygon points="53,21 58,9 47,17" fill="#fda4af"/>
+    <!-- Face white patch -->
+    <ellipse cx="36" cy="36" rx="11" ry="10" fill="#fed7aa"/>
+    <!-- Eyes -->
+    <g id="lumio-eye-l">
+      <ellipse cx="29" cy="31" rx="4.5" ry="4.5" fill="white"/>
+      <ellipse cx="30" cy="31" rx="2.5" ry="2.5" fill="#1e1b4b"/>
+      <ellipse cx="30.8" cy="30" rx="1" ry="1" fill="white"/>
+    </g>
+    <g id="lumio-eye-r">
+      <ellipse cx="43" cy="31" rx="4.5" ry="4.5" fill="white"/>
+      <ellipse cx="44" cy="31" rx="2.5" ry="2.5" fill="#1e1b4b"/>
+      <ellipse cx="44.8" cy="30" rx="1" ry="1" fill="white"/>
+    </g>
+    <!-- Nose -->
+    <ellipse cx="36" cy="38" rx="2.5" ry="1.8" fill="#c2410c"/>
+    <!-- Mouth (happy) -->
+    <path id="lumio-mouth" d="M31 41 Q36 45 41 41" stroke="#c2410c" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+    <!-- Indigo scarf/gem -->
+    <rect x="26" y="47" width="20" height="6" rx="3" fill="#6366f1"/>
+    <ellipse cx="36" cy="50" rx="4" ry="3" fill="#818cf8"/>
+    <ellipse cx="36" cy="50" rx="2" ry="1.5" fill="white" opacity=".7"/>
+    <!-- Blush -->
+    <ellipse cx="22" cy="38" rx="4" ry="2.5" fill="#fca5a5" opacity=".6"/>
+    <ellipse cx="50" cy="38" rx="4" ry="2.5" fill="#fca5a5" opacity=".6"/>
+  </svg>
+</div>
+</template>
+
+<script>
+// ── Lumio mascot controller ────────────────────────────────────────────────
+const Lumio = (() => {
+  const STATES = {
+    idle:        { anim:'lumio-bob 2.5s ease-in-out infinite',   tail:true,  msg:null },
+    happy:       { anim:'lumio-jump .8s ease',                   tail:true,  msg:'Чудово!' },
+    thinking:    { anim:'lumio-think 1.2s ease-in-out infinite', tail:false, msg:'Думаю...' },
+    celebrating: { anim:'lumio-jump .6s ease 3',                 tail:true,  msg:'🎉 Так тримати!' },
+    sleeping:    { anim:'lumio-sleep 2s ease-in-out infinite',   tail:false, msg:'Zzz...' },
+    encouraging: { anim:'lumio-pulse 1s ease-in-out infinite',   tail:true,  msg:'Ти можеш!' },
+  };
+
+  let currentRoot = null;
+
+  function mount(container, size=72) {
+    const tpl = document.getElementById('lumio-template');
+    if(!tpl || !container) return;
+    const clone = tpl.content.cloneNode(true);
+    container.appendChild(clone);
+    currentRoot = container.querySelector('#lumio-root');
+    const svg = container.querySelector('#lumio-svg');
+    if(svg && size !== 72){
+      const ratio = size/72;
+      svg.setAttribute('width', size);
+      svg.setAttribute('height', Math.round(80*ratio));
+    }
+    setState('idle');
+  }
+
+  function setState(state, customMsg) {
+    if(!currentRoot) return;
+    const cfg = STATES[state] || STATES.idle;
+    const svg = currentRoot.querySelector('#lumio-svg');
+    const tail= currentRoot.querySelector('#lumio-tail');
+    const bubWrap = currentRoot.querySelector('#lumio-bubble-wrap');
+
+    if(svg) svg.style.animation = cfg.anim;
+    if(tail) tail.style.animation = cfg.tail ? 'lumio-tail 1.2s ease-in-out infinite' : '';
+
+    // Mouth expression
+    const mouth = currentRoot.querySelector('#lumio-mouth');
+    if(mouth){
+      if(state === 'sleeping') mouth.setAttribute('d','M31 41 Q36 39 41 41');
+      else if(state === 'thinking') mouth.setAttribute('d','M31 42 Q36 41 41 42');
+      else mouth.setAttribute('d','M31 41 Q36 45 41 41');
+    }
+
+    // Speech bubble
+    const msg = customMsg || cfg.msg;
+    if(bubWrap){
+      bubWrap.innerHTML = '';
+      if(msg){
+        const bub = document.createElement('div');
+        bub.className = 'lumio-bubble';
+        bub.textContent = msg;
+        bubWrap.appendChild(bub);
+        setTimeout(()=>{ if(bub.parentNode) bub.remove(); }, 3000);
+      }
+    }
+  }
+
+  function showXP(amount) {
+    if(!currentRoot) return;
+    const el = document.createElement('div');
+    el.className = 'xp-float-el';
+    el.textContent = `+${amount} XP`;
+    currentRoot.appendChild(el);
+    setTimeout(()=>el.remove(), 1500);
+    setState('happy');
+    setTimeout(()=>setState('idle'), 1000);
+  }
+
+  function speak(msg, state='idle') {
+    setState(state, msg);
+  }
+
+  return { mount, setState, showXP, speak };
+})();
+</script>

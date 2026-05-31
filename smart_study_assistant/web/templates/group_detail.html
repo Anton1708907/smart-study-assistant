@@ -1,0 +1,871 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ group.title }} — Smart Study</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>if(localStorage.getItem('darkMode')==='true')document.documentElement.classList.add('dark');</script>
+<style>
+  .dark body{background:#0f172a;color:#e2e8f0}
+  .dark .card{background:#1e293b!important;border-color:#334155!important}
+  .dark .bg-white{background:#1e293b!important}
+  .dark .bg-gray-50{background:#0f172a!important}
+  .dark .border-gray-100,.dark .border-gray-200{border-color:#334155!important}
+  .dark .text-gray-800{color:#e2e8f0!important}
+  .dark .text-gray-600{color:#94a3b8!important}
+  .dark .text-gray-500{color:#64748b!important}
+  .dark .opt-btn{background:#1e293b!important;border-color:#334155!important;color:#cbd5e1!important}
+  .tab-active{border-bottom:2px solid #6366f1;color:#6366f1;font-weight:500}
+  /* Card flip */
+  .card-inner{transition:transform .5s;transform-style:preserve-3d}
+  .card-flipped .card-inner{transform:rotateY(180deg)}
+  .card-front,.card-back{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+  .card-back{transform:rotateY(180deg)}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+  .toast{animation:fadeIn .25s ease;border-radius:12px;padding:10px 16px;font-size:13px;color:white}
+  .opt-btn{padding:6px 14px;border-radius:10px;font-size:13px;border:1.5px solid #e2e8f0;
+    background:white;cursor:pointer;transition:all .15s;color:#374151}
+  .opt-btn:hover,.opt-btn.active{border-color:#6366f1;background:#eef2ff;color:#4338ca}
+</style>
+<!DOCTYPE html>
+<html lang="uk" class="{% if dark_mode %}dark{% endif %}">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Smart Study{% endblock %}</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+  // Prevent dark mode flash
+  if(localStorage.getItem('darkMode')==='true' || document.documentElement.classList.contains('dark'))
+    document.documentElement.classList.add('dark');
+</script>
+<style>
+/* ── Design tokens ── */
+:root{
+  --c-primary:#6366f1;--c-primary-dk:#4f46e5;--c-accent:#8b5cf6;
+  --c-success:#22c55e;--c-warn:#f59e0b;--c-danger:#ef4444;
+  --c-bg:#f8fafc;--c-surface:#fff;--c-border:#e2e8f0;
+  --c-text:#111827;--c-muted:#6b7280;--c-subtle:#9ca3af;
+  --r-sm:8px;--r-md:12px;--r-lg:16px;--r-xl:20px;--r-2xl:24px;
+  --sh-sm:0 1px 3px rgba(0,0,0,.08);
+  --sh-md:0 4px 12px rgba(0,0,0,.1);
+  --sh-lg:0 8px 24px rgba(0,0,0,.12);
+  --sh-glow:0 0 0 3px rgba(99,102,241,.25);
+  --font:'system-ui',-apple-system,sans-serif;
+}
+.dark{
+  --c-bg:#0a0f1e;--c-surface:#111827;--c-border:#374151;
+  --c-text:#f1f5f9;--c-muted:#94a3b8;--c-subtle:#64748b;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--c-bg);color:var(--c-text);
+  -webkit-font-smoothing:antialiased;transition:background .2s,color .2s}
+/* ── Card ── */
+.card{background:var(--c-surface);border:1px solid var(--c-border);
+  border-radius:var(--r-xl);box-shadow:var(--sh-sm);transition:box-shadow .2s,transform .2s}
+.card:hover{box-shadow:var(--sh-md)}
+.card-lift:hover{transform:translateY(-2px);box-shadow:var(--sh-lg)}
+/* ── Buttons ── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:var(--r-md);
+  font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .15s;outline:none}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--c-primary);color:white}
+.btn-primary:hover{background:var(--c-primary-dk);box-shadow:var(--sh-glow)}
+.btn-secondary{background:var(--c-surface);color:var(--c-text);border:1.5px solid var(--c-border)}
+.btn-secondary:hover{border-color:var(--c-primary);color:var(--c-primary)}
+.btn-ghost{background:transparent;color:var(--c-muted)}
+.btn-ghost:hover{background:var(--c-border);color:var(--c-text)}
+.btn-danger{background:#fef2f2;color:var(--c-danger);border:1px solid #fecaca}
+.btn-danger:hover{background:var(--c-danger);color:white}
+.btn-sm{padding:5px 12px;font-size:12px;border-radius:var(--r-sm)}
+.btn-lg{padding:12px 24px;font-size:15px;border-radius:var(--r-lg)}
+.btn-icon{padding:8px;border-radius:var(--r-sm)}
+/* ── Input ── */
+.input{width:100%;padding:10px 14px;background:var(--c-surface);border:1.5px solid var(--c-border);
+  border-radius:var(--r-md);font-size:14px;color:var(--c-text);outline:none;transition:border-color .15s}
+.input:focus{border-color:var(--c-primary);box-shadow:var(--sh-glow)}
+.input::placeholder{color:var(--c-subtle)}
+textarea.input{resize:vertical;min-height:80px}
+select.input{cursor:pointer}
+/* ── XP bar ── */
+.xp-track{height:8px;background:var(--c-border);border-radius:99px;overflow:hidden}
+.xp-fill{height:100%;background:linear-gradient(90deg,var(--c-primary),var(--c-accent));
+  border-radius:99px;transition:width 1s ease;position:relative;overflow:hidden}
+.xp-fill::after{content:'';position:absolute;top:0;left:-100%;width:60%;height:100%;
+  background:rgba(255,255,255,.3);transform:skewX(-20deg);animation:xp-shine 2s infinite}
+@keyframes xp-shine{to{left:140%}}
+/* ── Progress bar ── */
+.prog-track{height:6px;background:var(--c-border);border-radius:99px;overflow:hidden}
+.prog-fill{height:100%;border-radius:99px;transition:width .8s ease}
+/* ── Nav ── */
+.nav-link{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--r-md);
+  font-size:13px;font-weight:500;color:var(--c-muted);cursor:pointer;transition:all .15s;
+  text-decoration:none;white-space:nowrap}
+.nav-link:hover{background:rgba(99,102,241,.08);color:var(--c-primary)}
+.nav-link.active{background:rgba(99,102,241,.12);color:var(--c-primary)}
+.nav-link svg{flex-shrink:0;opacity:.8}
+/* ── Badge ── */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;
+  border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.02em}
+.badge-primary{background:rgba(99,102,241,.12);color:var(--c-primary)}
+.badge-success{background:rgba(34,197,94,.12);color:#16a34a}
+.badge-warn{background:rgba(245,158,11,.12);color:#d97706}
+.badge-danger{background:rgba(239,68,68,.12);color:#dc2626}
+.badge-level{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:white;
+  padding:4px 10px;border-radius:99px;font-size:12px;font-weight:700}
+/* ── Tab ── */
+.tab-bar{display:flex;gap:2px;background:var(--c-border);padding:3px;border-radius:var(--r-md)}
+.tab-btn{flex:1;padding:7px 12px;border-radius:var(--r-sm);font-size:13px;font-weight:500;
+  cursor:pointer;border:none;background:transparent;color:var(--c-muted);transition:all .15s}
+.tab-btn.active{background:var(--c-surface);color:var(--c-text);box-shadow:var(--sh-sm)}
+/* ── Section fade ── */
+.page-section{display:none;animation:fadeUp .3s ease}
+.page-section.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+/* ── Toast ── */
+.toast-wrap{position:fixed;top:16px;right:16px;z-index:9000;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:12px 16px;
+  border-radius:var(--r-lg);box-shadow:var(--sh-lg);font-size:13px;font-weight:500;
+  animation:toastIn .3s ease;max-width:320px}
+@keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+.toast-success{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534}
+.toast-error  {background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+.toast-info   {background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8}
+.toast-xp     {background:#eef2ff;border:1px solid #c7d2fe;color:#4338ca}
+/* ── Avatar ── */
+.avatar{border-radius:99px;display:flex;align-items:center;justify-content:center;
+  font-weight:700;color:white;flex-shrink:0}
+.avatar-sm{width:32px;height:32px;font-size:13px}
+.avatar-md{width:40px;height:40px;font-size:16px}
+.avatar-lg{width:56px;height:56px;font-size:22px}
+.avatar-t1{background:linear-gradient(135deg,#6366f1,#8b5cf6)}
+.avatar-t2{background:linear-gradient(135deg,#0ea5e9,#6366f1)}
+.avatar-t3{background:linear-gradient(135deg,#f59e0b,#ef4444)}
+.avatar-t4{background:linear-gradient(135deg,#22c55e,#0ea5e9)}
+.avatar-t5{background:linear-gradient(135deg,#f97316,#ec4899)}
+/* ── Heatmap ── */
+.hm-cell{width:11px;height:11px;border-radius:2px;cursor:pointer;transition:transform .1s}
+.hm-cell:hover{transform:scale(1.5)}
+.hm-0{background:var(--c-border)}
+.hm-1{background:#c7d2fe}.hm-2{background:#818cf8}.hm-3{background:#6366f1}.hm-4{background:#4338ca}
+/* ── Tooltip ── */
+#tooltip{position:fixed;z-index:9999;background:var(--c-text);color:var(--c-bg);
+  font-size:11px;padding:5px 9px;border-radius:6px;pointer-events:none;display:none;white-space:nowrap}
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--c-border);border-radius:99px}
+/* ── AI Chat overlay ── */
+#ai-panel{position:fixed;bottom:80px;right:16px;width:340px;height:460px;
+  background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--r-2xl);
+  box-shadow:var(--sh-lg);display:flex;flex-direction:column;z-index:8000;
+  transform:translateX(400px) scale(.95);opacity:0;pointer-events:none;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1),opacity .25s ease}
+#ai-panel.open{transform:translateX(0) scale(1);opacity:1;pointer-events:all}
+#ai-fab{position:fixed;bottom:16px;right:16px;z-index:8001;width:50px;height:50px;
+  background:linear-gradient(135deg,var(--c-primary),var(--c-accent));
+  border-radius:99px;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;box-shadow:0 4px 20px rgba(99,102,241,.4);
+  transition:transform .2s,box-shadow .2s;border:none}
+#ai-fab:hover{transform:scale(1.1);box-shadow:0 6px 24px rgba(99,102,241,.5)}
+.chat-msg-user{background:var(--c-primary);color:white;border-radius:16px 16px 4px 16px;
+  padding:9px 13px;font-size:13px;max-width:80%;align-self:flex-end}
+.chat-msg-ai  {background:var(--c-border);color:var(--c-text);border-radius:16px 16px 16px 4px;
+  padding:9px 13px;font-size:13px;max-width:88%;align-self:flex-start}
+/* ── Tour ── */
+#tour-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:7000;display:none}
+#tour-card{position:fixed;z-index:7001;width:300px;background:var(--c-surface);
+  border:1px solid var(--c-border);border-radius:var(--r-2xl);box-shadow:var(--sh-lg);
+  padding:20px;display:none;animation:fadeUp .3s ease}
+.tour-dot{width:7px;height:7px;border-radius:99px;background:var(--c-border);transition:background .2s}
+.tour-dot.active{background:var(--c-primary)}
+/* ── Lumio bubble ── */
+.lumio-bubble{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);
+  background:var(--c-surface);border:1.5px solid var(--c-border);border-radius:var(--r-lg);
+  padding:8px 14px;font-size:12px;font-weight:500;color:var(--c-text);
+  white-space:nowrap;box-shadow:var(--sh-md);animation:fadeUp .25s ease;z-index:10}
+.lumio-bubble::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);
+  border:6px solid transparent;border-top-color:var(--c-border)}
+/* ── Misc ── */
+.divider{height:1px;background:var(--c-border);margin:4px 0}
+.tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;
+  font-size:11px;font-weight:600;background:rgba(99,102,241,.1);color:var(--c-primary)}
+.skeleton{background:linear-gradient(90deg,var(--c-border) 25%,rgba(255,255,255,.1) 50%,var(--c-border) 75%);
+  background-size:400% 100%;animation:skeleton 1.5s ease infinite;border-radius:var(--r-sm)}
+@keyframes skeleton{0%{background-position:100% 50%}100%{background-position:0 50%}}
+.highlight{border:2px solid var(--c-primary);box-shadow:var(--sh-glow)}
+</style>
+
+<!-- Shared JS utilities -->
+<script>
+// Toast system
+const Toast = {
+  _wrap: null,
+  _init(){ if(!this._wrap){ this._wrap=document.createElement('div'); this._wrap.className='toast-wrap'; document.body.appendChild(this._wrap); } },
+  show(msg, type='info', duration=3000){
+    this._init();
+    const t=document.createElement('div');
+    const icons={success:'<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>',
+      error:'<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>',
+      info:'<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+      xp:'<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>',
+    };
+    t.className=`toast toast-${type}`;
+    t.innerHTML=`<svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">${icons[type]||icons.info}</svg><span>${msg}</span>`;
+    this._wrap.appendChild(t);
+    setTimeout(()=>{ t.style.opacity='0'; t.style.transform='translateX(20px)'; t.style.transition='all .3s'; setTimeout(()=>t.remove(),300); }, duration);
+  },
+  success(m,d){ this.show(m,'success',d); },
+  error(m,d)  { this.show(m,'error',d);   },
+  info(m,d)   { this.show(m,'info',d);    },
+  xp(amount)  { this.show(`+${amount} XP зароблено!`,'xp',2500); },
+};
+
+// Dark mode
+function toggleDark(){
+  const d = document.documentElement.classList.toggle('dark');
+  localStorage.setItem('darkMode', d);
+  fetch('/api/user/darkmode',{method:'POST',headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},body:JSON.stringify({dark:d})});
+}
+
+// Section switcher
+function showSection(name, allSections){
+  allSections.forEach(s=>{
+    const el=document.getElementById('section-'+s);
+    const nav=document.getElementById('nav-'+s);
+    if(el){ el.classList.remove('active'); }
+    if(nav){ nav.classList.remove('active'); }
+  });
+  const target=document.getElementById('section-'+name);
+  const navTarget=document.getElementById('nav-'+name);
+  if(target) target.classList.add('active');
+  if(navTarget) navTarget.classList.add('active');
+}
+</script>
+<!--
+  LUMIO — Smart Study Mascot
+  An SVG fox-like digital companion. Inline, no external deps.
+  Usage: 
+  States via JS: lumio.setState('happy'|'thinking'|'celebrating'|'idle'|'sleeping'|'encouraging')
+-->
+<style>
+.lumio-wrap{position:relative;display:inline-flex;align-items:flex-end;justify-content:center}
+.lumio-svg{transition:transform .3s ease}
+.lumio-wrap:hover .lumio-svg{transform:scale(1.05) rotate(-2deg)}
+/* Idle bob */
+@keyframes lumio-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+/* Celebrate jump */
+@keyframes lumio-jump{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-14px) scale(1.08)}70%{transform:translateY(-6px) scale(.97)}}
+/* Thinking tilt */
+@keyframes lumio-think{0%,100%{transform:rotate(0)}50%{transform:rotate(6deg)}}
+/* Sleeping breathe */
+@keyframes lumio-sleep{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.96)}}
+/* Encouraging pulse */
+@keyframes lumio-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+/* Tail wag */
+@keyframes lumio-tail{0%,100%{transform:rotate(0)}30%{transform:rotate(12deg)}70%{transform:rotate(-8deg)}}
+/* Eye blink */
+@keyframes lumio-blink{0%,90%,100%{scaleY:1}95%{transform:scaleY(.05)}}
+/* XP float */
+@keyframes xp-float{0%{opacity:0;transform:translateY(0) scale(.8)}20%{opacity:1;transform:translateY(-8px) scale(1.1)}80%{opacity:1;transform:translateY(-32px)}100%{opacity:0;transform:translateY(-48px) scale(.9)}}
+.xp-float-el{position:absolute;top:-8px;left:50%;transform:translateX(-50%);
+  font-size:13px;font-weight:700;color:#6366f1;pointer-events:none;
+  animation:xp-float 1.4s ease forwards}
+/* Speech bubble */
+.lumio-bubble{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  background:white;border:1.5px solid #e2e8f0;border-radius:12px;
+  padding:7px 12px;font-size:12px;font-weight:500;color:#374151;
+  white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.1);
+  animation:fadeIn .25s ease;pointer-events:none;z-index:10}
+.dark .lumio-bubble{background:#1f2937;border-color:#374151;color:#e2e8f0}
+.lumio-bubble::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);
+  border:6px solid transparent;border-top-color:white}
+.dark .lumio-bubble::after{border-top-color:#1f2937}
+@keyframes fadeIn{from{opacity:0;transform:translateX(-50%) translateY(4px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+</style>
+
+<!-- Lumio SVG — scalable via width/height on wrapper -->
+<template id="lumio-template">
+<div class="lumio-wrap" id="lumio-root">
+  <div id="lumio-bubble-wrap"></div>
+  <svg id="lumio-svg" class="lumio-svg" width="72" height="80" viewBox="0 0 72 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <!-- Tail -->
+    <g id="lumio-tail" style="transform-origin:20px 62px">
+      <ellipse cx="16" cy="65" rx="11" ry="7" fill="#f97316" transform="rotate(-20 16 65)"/>
+      <ellipse cx="16" cy="65" rx="7" ry="4" fill="#fed7aa" transform="rotate(-20 16 65)"/>
+    </g>
+    <!-- Body -->
+    <ellipse cx="36" cy="56" rx="20" ry="18" fill="#f97316"/>
+    <ellipse cx="36" cy="58" rx="13" ry="11" fill="#fed7aa"/>
+    <!-- Legs -->
+    <rect x="20" y="68" width="9" height="10" rx="4" fill="#f97316"/>
+    <rect x="43" y="68" width="9" height="10" rx="4" fill="#f97316"/>
+    <!-- Paws -->
+    <ellipse cx="24" cy="78" rx="6" ry="3.5" fill="#fb923c"/>
+    <ellipse cx="48" cy="78" rx="6" ry="3.5" fill="#fb923c"/>
+    <!-- Head -->
+    <ellipse cx="36" cy="34" rx="18" ry="17" fill="#f97316"/>
+    <!-- Ears -->
+    <polygon points="18,22 12,6 26,16" fill="#f97316"/>
+    <polygon points="54,22 60,6 46,16" fill="#f97316"/>
+    <polygon points="19,21 14,9 25,17" fill="#fda4af"/>
+    <polygon points="53,21 58,9 47,17" fill="#fda4af"/>
+    <!-- Face white patch -->
+    <ellipse cx="36" cy="36" rx="11" ry="10" fill="#fed7aa"/>
+    <!-- Eyes -->
+    <g id="lumio-eye-l">
+      <ellipse cx="29" cy="31" rx="4.5" ry="4.5" fill="white"/>
+      <ellipse cx="30" cy="31" rx="2.5" ry="2.5" fill="#1e1b4b"/>
+      <ellipse cx="30.8" cy="30" rx="1" ry="1" fill="white"/>
+    </g>
+    <g id="lumio-eye-r">
+      <ellipse cx="43" cy="31" rx="4.5" ry="4.5" fill="white"/>
+      <ellipse cx="44" cy="31" rx="2.5" ry="2.5" fill="#1e1b4b"/>
+      <ellipse cx="44.8" cy="30" rx="1" ry="1" fill="white"/>
+    </g>
+    <!-- Nose -->
+    <ellipse cx="36" cy="38" rx="2.5" ry="1.8" fill="#c2410c"/>
+    <!-- Mouth (happy) -->
+    <path id="lumio-mouth" d="M31 41 Q36 45 41 41" stroke="#c2410c" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+    <!-- Indigo scarf/gem -->
+    <rect x="26" y="47" width="20" height="6" rx="3" fill="#6366f1"/>
+    <ellipse cx="36" cy="50" rx="4" ry="3" fill="#818cf8"/>
+    <ellipse cx="36" cy="50" rx="2" ry="1.5" fill="white" opacity=".7"/>
+    <!-- Blush -->
+    <ellipse cx="22" cy="38" rx="4" ry="2.5" fill="#fca5a5" opacity=".6"/>
+    <ellipse cx="50" cy="38" rx="4" ry="2.5" fill="#fca5a5" opacity=".6"/>
+  </svg>
+</div>
+</template>
+
+<script>
+// ── Lumio mascot controller ────────────────────────────────────────────────
+const Lumio = (() => {
+  const STATES = {
+    idle:        { anim:'lumio-bob 2.5s ease-in-out infinite',   tail:true,  msg:null },
+    happy:       { anim:'lumio-jump .8s ease',                   tail:true,  msg:'Чудово!' },
+    thinking:    { anim:'lumio-think 1.2s ease-in-out infinite', tail:false, msg:'Думаю...' },
+    celebrating: { anim:'lumio-jump .6s ease 3',                 tail:true,  msg:'🎉 Так тримати!' },
+    sleeping:    { anim:'lumio-sleep 2s ease-in-out infinite',   tail:false, msg:'Zzz...' },
+    encouraging: { anim:'lumio-pulse 1s ease-in-out infinite',   tail:true,  msg:'Ти можеш!' },
+  };
+
+  let currentRoot = null;
+
+  function mount(container, size=72) {
+    const tpl = document.getElementById('lumio-template');
+    if(!tpl || !container) return;
+    const clone = tpl.content.cloneNode(true);
+    container.appendChild(clone);
+    currentRoot = container.querySelector('#lumio-root');
+    const svg = container.querySelector('#lumio-svg');
+    if(svg && size !== 72){
+      const ratio = size/72;
+      svg.setAttribute('width', size);
+      svg.setAttribute('height', Math.round(80*ratio));
+    }
+    setState('idle');
+  }
+
+  function setState(state, customMsg) {
+    if(!currentRoot) return;
+    const cfg = STATES[state] || STATES.idle;
+    const svg = currentRoot.querySelector('#lumio-svg');
+    const tail= currentRoot.querySelector('#lumio-tail');
+    const bubWrap = currentRoot.querySelector('#lumio-bubble-wrap');
+
+    if(svg) svg.style.animation = cfg.anim;
+    if(tail) tail.style.animation = cfg.tail ? 'lumio-tail 1.2s ease-in-out infinite' : '';
+
+    // Mouth expression
+    const mouth = currentRoot.querySelector('#lumio-mouth');
+    if(mouth){
+      if(state === 'sleeping') mouth.setAttribute('d','M31 41 Q36 39 41 41');
+      else if(state === 'thinking') mouth.setAttribute('d','M31 42 Q36 41 41 42');
+      else mouth.setAttribute('d','M31 41 Q36 45 41 41');
+    }
+
+    // Speech bubble
+    const msg = customMsg || cfg.msg;
+    if(bubWrap){
+      bubWrap.innerHTML = '';
+      if(msg){
+        const bub = document.createElement('div');
+        bub.className = 'lumio-bubble';
+        bub.textContent = msg;
+        bubWrap.appendChild(bub);
+        setTimeout(()=>{ if(bub.parentNode) bub.remove(); }, 3000);
+      }
+    }
+  }
+
+  function showXP(amount) {
+    if(!currentRoot) return;
+    const el = document.createElement('div');
+    el.className = 'xp-float-el';
+    el.textContent = `+${amount} XP`;
+    currentRoot.appendChild(el);
+    setTimeout(()=>el.remove(), 1500);
+    setState('happy');
+    setTimeout(()=>setState('idle'), 1000);
+  }
+
+  function speak(msg, state='idle') {
+    setState(state, msg);
+  }
+
+  return { mount, setState, showXP, speak };
+})();
+</script>
+
+
+</head>
+<body class="bg-gray-50 min-h-screen">
+<div id="toasts" class="fixed top-4 right-4 z-50 space-y-2 pointer-events-none max-w-xs"></div>
+
+<!-- Generation settings modal -->
+<div id="gen-modal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center px-4">
+  <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-sm shadow-xl">
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="font-bold text-gray-800" id="gen-modal-title">⚙️ Налаштування</h3>
+      <button onclick="document.getElementById('gen-modal').classList.add('hidden')" class="text-gray-400 text-xl">✕</button>
+    </div>
+    <div class="mb-4">
+      <p class="text-sm font-medium text-gray-700 mb-2">Кількість</p>
+      <div class="flex gap-2 flex-wrap" id="count-btns">
+        <button class="opt-btn" onclick="setCount(5,this)">5</button>
+        <button class="opt-btn active" onclick="setCount(10,this)">10</button>
+        <button class="opt-btn" onclick="setCount(15,this)">15</button>
+        <button class="opt-btn" onclick="setCount(20,this)">20</button>
+      </div>
+    </div>
+    <div class="mb-5">
+      <p class="text-sm font-medium text-gray-700 mb-2">Складність</p>
+      <div class="flex gap-2">
+        <button id="d-easy"   onclick="setDiff('easy')"   class="opt-btn flex-1">🟢 Легко</button>
+        <button id="d-medium" onclick="setDiff('medium')" class="opt-btn flex-1 active">🟡 Середньо</button>
+        <button id="d-hard"   onclick="setDiff('hard')"   class="opt-btn flex-1">🔴 Важко</button>
+      </div>
+    </div>
+    <div class="flex gap-2">
+      <button onclick="document.getElementById('gen-modal').classList.add('hidden')"
+        class="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">Скасувати</button>
+      <button onclick="runGeneration()"
+        class="flex-1 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-medium hover:bg-indigo-700">Генерувати</button>
+    </div>
+  </div>
+</div>
+
+<!-- Header -->
+<header class="bg-white border-b border-gray-100 sticky top-0 z-20">
+  <div class="max-w-4xl mx-auto px-4 py-3 flex items-center gap-3">
+    <a href="/groups?token={{ token }}" class="text-gray-400 hover:text-indigo-600 text-lg p-1">←</a>
+    <div class="flex-1 min-w-0">
+      <h1 class="font-bold text-gray-800 truncate">📂 {{ group.title }}</h1>
+      {% if group.description %}<p class="text-xs text-gray-400 truncate">{{ group.description }}</p>{% endif %}
+    </div>
+    <div class="flex gap-2 flex-shrink-0">
+      <button onclick="openGen('quiz')"
+        class="px-3 py-1.5 text-xs font-medium bg-purple-100 text-purple-700 rounded-xl hover:bg-purple-200">
+        📝 Тест групи
+      </button>
+      <button onclick="openGen('flashcards')"
+        class="px-3 py-1.5 text-xs font-medium bg-indigo-100 text-indigo-700 rounded-xl hover:bg-indigo-200">
+        📇 Картки групи
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Tabs -->
+<div class="bg-white border-b border-gray-100 sticky top-14 z-10 shadow-sm">
+  <div class="max-w-4xl mx-auto px-4 flex">
+    <button onclick="showTab('materials')"  id="tab-materials"  class="tab-active px-5 py-3 text-sm text-gray-500">
+      📄 Матеріали <span class="ml-1 text-xs bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full">{{ materials|length }}</span>
+    </button>
+    <button onclick="showTab('flashcards')" id="tab-flashcards" class="px-5 py-3 text-sm text-gray-500 hover:text-indigo-600">
+      📇 Картки <span class="ml-1 text-xs bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full" id="fc-tab-count">—</span>
+    </button>
+    <button onclick="showTab('quiz')"       id="tab-quiz"       class="px-5 py-3 text-sm text-gray-500 hover:text-indigo-600">
+      📝 Тест {% if has_group_quiz %}<span class="ml-1 text-xs bg-purple-100 text-purple-600 px-1.5 py-0.5 rounded-full">{{ group_quiz_count }}</span>{% endif %}
+    </button>
+  </div>
+</div>
+
+<div class="max-w-4xl mx-auto px-4 py-5">
+
+  <!-- ① MATERIALS -->
+  <div id="section-materials">
+    {% if materials %}
+    <div class="space-y-2">
+      {% for m in materials %}
+      <a href="/m/{{ m.uuid }}?token={{ token }}"
+        class="flex items-center gap-3 p-4 bg-white border border-gray-100 rounded-2xl hover:border-indigo-300 hover:bg-indigo-50 transition-all group card">
+        <span class="text-xl">{% if m.is_favorite %}⭐{% else %}📄{% endif %}</span>
+        <div class="flex-1 min-w-0">
+          <p class="font-medium text-gray-800 group-hover:text-indigo-700 text-sm truncate">{{ m.title }}</p>
+          <p class="text-xs text-gray-400">{{ m.created_at.strftime('%d.%m.%Y') }}</p>
+        </div>
+        <span class="text-gray-300 group-hover:text-indigo-400 text-lg">→</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-12 bg-white rounded-2xl border border-gray-100">
+      <div class="text-4xl mb-3">📭</div>
+      <p class="text-gray-500 font-medium">Немає матеріалів у цій групі</p>
+      <p class="text-sm text-gray-400 mt-1">Перейди до
+        <a href="/groups?token={{ token }}" class="text-indigo-500 hover:underline">Груп</a>
+        і призначи матеріали
+      </p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- ② FLASHCARDS — full practice mode like material page -->
+  <div id="section-flashcards" class="hidden">
+
+    <!-- Loading state -->
+    <div id="fc-loading" class="text-center py-12 text-gray-400">
+      <div class="text-4xl mb-3 animate-pulse">📇</div>
+      <p>Завантаження карток...</p>
+    </div>
+
+    <!-- Empty state -->
+    <div id="fc-empty" class="hidden text-center py-12 bg-white rounded-2xl border border-gray-100">
+      <div class="text-4xl mb-3">📭</div>
+      <p class="font-medium text-gray-700 mb-2">Картки ще не згенеровані</p>
+      <p class="text-sm text-gray-400 mb-5">Натисни "Картки групи" щоб згенерувати картки з усіх матеріалів групи</p>
+      <button onclick="openGen('flashcards')"
+        class="px-6 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-medium hover:bg-indigo-700">
+        📇 Згенерувати картки
+      </button>
+    </div>
+
+    <!-- Practice UI -->
+    <div id="fc-practice" class="hidden">
+
+      <!-- Progress bar -->
+      <div class="flex items-center gap-3 mb-4">
+        <div class="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+          <div id="fc-bar" class="h-full bg-indigo-500 rounded-full transition-all duration-300" style="width:0%"></div>
+        </div>
+        <span id="fc-counter" class="text-xs text-gray-400 flex-shrink-0 font-medium">1/0</span>
+      </div>
+
+      <!-- Card -->
+      <div class="relative cursor-pointer select-none mb-4" style="height:220px"
+           id="gfc-card" onclick="flipCard()">
+        <div class="card-inner w-full h-full relative">
+          <div class="card-front absolute inset-0 bg-white border border-gray-200 rounded-2xl flex flex-col items-center justify-center p-8 card">
+            <p class="text-[10px] uppercase tracking-widest text-indigo-300 mb-3">Поняття</p>
+            <p class="text-gray-800 text-center font-medium text-base leading-snug" id="gfc-front"></p>
+            <button onclick="event.stopPropagation();speakCard('front')"
+              class="mt-4 text-xs text-gray-300 hover:text-indigo-500 px-3 py-1 rounded-lg hover:bg-gray-50 transition-colors">
+              🔊 Прочитати
+            </button>
+          </div>
+          <div class="card-back absolute inset-0 bg-gradient-to-br from-indigo-600 to-purple-700 rounded-2xl flex flex-col items-center justify-center p-8">
+            <p class="text-[10px] uppercase tracking-widest text-indigo-200 mb-3">Відповідь</p>
+            <p class="text-white text-center text-sm leading-relaxed" id="gfc-back"></p>
+            <button onclick="event.stopPropagation();speakCard('back')"
+              class="mt-4 text-xs text-indigo-200 hover:text-white px-3 py-1 rounded-lg hover:bg-white/10 transition-colors">
+              🔊 Прочитати
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p class="text-center text-xs text-gray-400 mb-4">Натисни на картку щоб перевернути</p>
+
+      <!-- Navigation -->
+      <div class="flex gap-2 mb-3">
+        <button onclick="prevCard()" class="flex-1 py-2.5 bg-white border border-gray-200 text-gray-600 rounded-xl text-sm hover:bg-gray-50">← Назад</button>
+        <button onclick="nextCard()" class="flex-1 py-2.5 bg-indigo-600 text-white rounded-xl text-sm hover:bg-indigo-700">Далі →</button>
+      </div>
+
+      <!-- Add to library -->
+      <div class="flex gap-2">
+        <button onclick="addCurrentToLib()"
+          class="flex-1 py-2.5 bg-green-50 border border-green-200 text-green-700 rounded-xl text-sm hover:bg-green-100 transition-colors">
+          ➕ До бібліотеки
+        </button>
+        <button onclick="addAllToLib()"
+          class="flex-1 py-2.5 bg-green-600 text-white rounded-xl text-sm hover:bg-green-700 transition-colors">
+          📚 Всі до бібліотеки
+        </button>
+      </div>
+
+      <!-- Card list toggle -->
+      <div class="mt-6">
+        <button onclick="toggleCardList()"
+          class="w-full py-2.5 border border-dashed border-gray-200 text-gray-500 rounded-xl text-sm hover:border-indigo-300 hover:text-indigo-600 transition-colors">
+          📋 Показати всі картки списком
+        </button>
+        <div id="card-list" class="hidden mt-3 space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ③ QUIZ -->
+  <div id="section-quiz" class="hidden">
+    {% if has_group_quiz %}
+    <div id="quiz-area"></div>
+    {% else %}
+    <div class="text-center py-12 bg-white rounded-2xl border border-gray-100">
+      <div class="text-4xl mb-4">📝</div>
+      <p class="font-medium text-gray-700 mb-2">Тест для групи ще не згенеровано</p>
+      <p class="text-sm text-gray-400 mb-5">Питання будуть взяті з усіх матеріалів цієї групи</p>
+      <button onclick="openGen('quiz')"
+        class="px-6 py-2.5 bg-purple-600 text-white rounded-xl text-sm font-medium hover:bg-purple-700">
+        📝 Згенерувати тест
+      </button>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+
+<script>
+const GROUP_ID  = {{ group.id }};
+const TOKEN     = "{{ token }}";
+const QUIZ_DATA = {{ quiz_data | safe }};
+
+let genType = 'quiz', genCount = 10, genDiff = 'medium';
+let groupCards = [], curCard = 0, isFlipped = false;
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function toast(msg, type='success'){
+  const c = {success:'bg-green-500',error:'bg-red-500',info:'bg-indigo-500',warn:'bg-amber-500'};
+  const el = document.createElement('div');
+  el.className = `toast pointer-events-auto shadow-lg ${c[type]||c.info}`;
+  el.textContent = msg;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(()=>el.remove(), 2500);
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+function showTab(name){
+  ['materials','flashcards','quiz'].forEach(t=>{
+    document.getElementById('section-'+t).classList.add('hidden');
+    document.getElementById('tab-'+t).classList.remove('tab-active');
+  });
+  document.getElementById('section-'+name).classList.remove('hidden');
+  document.getElementById('tab-'+name).classList.add('tab-active');
+  if(name==='flashcards') loadGroupCards();
+  if(name==='quiz' && QUIZ_DATA.length) renderQuestion();
+}
+
+// ── Generation settings ───────────────────────────────────────────────────────
+function openGen(type){
+  genType = type;
+  document.getElementById('gen-modal-title').textContent =
+    type === 'quiz' ? '⚙️ Генерація тесту групи' : '⚙️ Генерація карток групи';
+  document.getElementById('gen-modal').classList.remove('hidden');
+}
+function setCount(n, btn){
+  genCount = n;
+  document.querySelectorAll('#count-btns .opt-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function setDiff(d){
+  genDiff = d;
+  ['easy','medium','hard'].forEach(k=>{
+    document.getElementById('d-'+k).classList.toggle('active', k===d);
+  });
+}
+
+async function runGeneration(){
+  document.getElementById('gen-modal').classList.add('hidden');
+  toast('🤖 Генерую...', 'info');
+
+  if(genType === 'quiz'){
+    const r = await fetch(`/api/groups/${GROUP_ID}/generate-quiz`,{
+      method:'POST', headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},
+      body: JSON.stringify({count:genCount, difficulty:genDiff})
+    });
+    const d = await r.json();
+    if(d.ok){ toast(`✅ Тест: ${d.count} питань`); setTimeout(()=>location.reload(), 800); }
+    else toast('❌ Помилка: '+d.error, 'error');
+  } else {
+    const r = await fetch(`/api/groups/${GROUP_ID}/flashcards/generate`,{
+      method:'POST', headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},
+      body: JSON.stringify({count:genCount, difficulty:genDiff})
+    });
+    const d = await r.json();
+    if(d.ok){ toast(`✅ Згенеровано ${d.count} карток`); loadGroupCards(); }
+    else toast('❌ Помилка: '+d.error, 'error');
+  }
+}
+
+// ── Group Flashcards ──────────────────────────────────────────────────────────
+async function loadGroupCards(){
+  document.getElementById('fc-loading').classList.remove('hidden');
+  document.getElementById('fc-empty').classList.add('hidden');
+  document.getElementById('fc-practice').classList.add('hidden');
+
+  try {
+    const r = await fetch(`/api/groups/${GROUP_ID}/flashcards`,{
+      headers:{'ngrok-skip-browser-warning':'true'}
+    });
+    groupCards = await r.json();
+  } catch(e){ groupCards = []; }
+
+  document.getElementById('fc-loading').classList.add('hidden');
+  document.getElementById('fc-tab-count').textContent = groupCards.length || '0';
+
+  if(!groupCards.length){
+    document.getElementById('fc-empty').classList.remove('hidden');
+    return;
+  }
+
+  curCard = 0;
+  document.getElementById('fc-practice').classList.remove('hidden');
+  renderCard();
+  renderCardList();
+}
+
+function renderCard(){
+  if(!groupCards.length) return;
+  const c = groupCards[curCard];
+  document.getElementById('gfc-front').textContent = c.front;
+  document.getElementById('gfc-back').textContent  = c.back;
+  document.getElementById('fc-counter').textContent = `${curCard+1}/${groupCards.length}`;
+  document.getElementById('fc-bar').style.width = `${(curCard/groupCards.length)*100}%`;
+  document.getElementById('gfc-card').classList.remove('card-flipped');
+  isFlipped = false;
+}
+
+function flipCard(){
+  isFlipped = !isFlipped;
+  document.getElementById('gfc-card').classList.toggle('card-flipped', isFlipped);
+}
+function nextCard(){ curCard = (curCard+1)%groupCards.length; renderCard(); }
+function prevCard(){ curCard = (curCard-1+groupCards.length)%groupCards.length; renderCard(); }
+
+function speakCard(side){
+  const text = side==='front'
+    ? document.getElementById('gfc-front').textContent
+    : document.getElementById('gfc-back').textContent;
+  if(!text || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.lang = /[а-яіїєА-ЯІЇЄ]/.test(text) ? 'uk-UA' : 'en-US';
+  window.speechSynthesis.speak(utt);
+}
+
+function renderCardList(){
+  const list = document.getElementById('card-list');
+  list.innerHTML = groupCards.map((c,i)=>`
+    <div class="p-3 bg-white border border-gray-100 rounded-xl cursor-pointer hover:border-indigo-300 transition-colors card"
+         onclick="curCard=${i};renderCard();window.scrollTo({top:0,behavior:'smooth'})">
+      <p class="font-medium text-gray-800 text-sm">${c.front}</p>
+      <p class="text-gray-500 text-xs mt-0.5 line-clamp-1">${c.back}</p>
+    </div>`).join('');
+}
+
+let cardListVisible = false;
+function toggleCardList(){
+  cardListVisible = !cardListVisible;
+  document.getElementById('card-list').classList.toggle('hidden', !cardListVisible);
+}
+
+async function addCurrentToLib(){
+  if(!groupCards.length) return;
+  const c = groupCards[curCard];
+  const r = await fetch('/api/my-flashcards',{
+    method:'POST', headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},
+    body: JSON.stringify({front:c.front, back:c.back})
+  });
+  const d = await r.json();
+  toast(d.ok ? '✅ Додано до бібліотеки' : '⚠️ Помилка', d.ok?'success':'error');
+}
+
+async function addAllToLib(){
+  if(!groupCards.length){ toast('Немає карток','info'); return; }
+  const r = await fetch(`/api/groups/${GROUP_ID}/flashcards/copy-to-library`,{
+    method:'POST', headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},
+    body: JSON.stringify({card_ids:[]})
+  });
+  const d = await r.json();
+  if(d.ok) toast(`✅ ${d.added} карток додано до бібліотеки`);
+}
+
+// ── Quiz ──────────────────────────────────────────────────────────────────────
+let qIdx=0, qScore=0, qAnswered=false, qMistakes=[];
+
+function renderQuestion(){
+  if(!QUIZ_DATA.length) return;
+  if(qIdx===0) qMistakes = [];
+  const q   = QUIZ_DATA[qIdx];
+  const pct = Math.round(qIdx/QUIZ_DATA.length*100);
+  document.getElementById('quiz-area').innerHTML = `
+    <div class="mb-4">
+      <div class="flex justify-between text-xs text-gray-400 mb-1.5">
+        <span>Питання ${qIdx+1}/${QUIZ_DATA.length}</span>
+        <span>${qScore} правильних</span>
+      </div>
+      <div class="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+        <div class="h-full bg-purple-500 rounded-full transition-all" style="width:${pct}%"></div>
+      </div>
+    </div>
+    <div class="bg-white border border-gray-100 rounded-2xl p-5 mb-4 card">
+      <p class="font-medium text-gray-800">${q.question}</p>
+    </div>
+    <div class="space-y-2">
+      ${q.options.map(opt=>`
+        <button onclick="answer(this,'${esc(opt)}','${esc(q.correct)}')"
+          class="w-full text-left px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm text-gray-700
+                 hover:border-purple-400 hover:bg-purple-50 transition-all card">
+          ${opt}
+        </button>`).join('')}
+    </div>`;
+  qAnswered = false;
+}
+
+function esc(s){ return (s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+
+function answer(btn, sel, cor){
+  if(qAnswered) return;
+  qAnswered = true;
+  const ok = sel === cor;
+  document.querySelectorAll('#quiz-area button').forEach(b=>{
+    b.disabled = true;
+    if(b.textContent.trim()===cor)
+      b.className = b.className + ' !bg-green-50 !border-green-400 !text-green-800';
+  });
+  if(ok){
+    qScore++;
+    btn.className = btn.className + ' !bg-green-50 !border-green-400 !text-green-800';
+  } else {
+    btn.className = btn.className + ' !bg-red-50 !border-red-400 !text-red-700';
+    qMistakes.push({q: QUIZ_DATA[qIdx].question, cor});
+  }
+  setTimeout(()=>{ qIdx++; if(qIdx>=QUIZ_DATA.length) showResult(); else renderQuestion(); }, 1100);
+}
+
+function showResult(){
+  const pct = Math.round(qScore/QUIZ_DATA.length*100);
+  document.getElementById('quiz-area').innerHTML = `
+    <div class="text-center py-8">
+      <div class="text-5xl mb-3">${pct>=80?'🎉':pct>=50?'💪':'📚'}</div>
+      <h2 class="text-2xl font-bold text-gray-800 mb-1">${qScore}/${QUIZ_DATA.length}</h2>
+      <p class="text-gray-400 text-sm mb-4">${pct}%</p>
+      ${qMistakes.length ?
+        '<div class="text-left space-y-2 mb-5">' +
+        qMistakes.map(m=>`
+          <div class="bg-red-50 rounded-xl p-3 text-xs">
+            <p class="text-gray-700">${m.q}</p>
+            <p class="text-green-700 mt-1">✅ ${m.cor}</p>
+          </div>`).join('') + '</div>' : ''}
+      <button onclick="qIdx=0;qScore=0;qAnswered=false;qMistakes=[];renderQuestion()"
+        class="px-6 py-3 bg-purple-600 text-white rounded-xl font-medium hover:bg-purple-700 text-sm">
+        🔄 Пройти ще раз
+      </button>
+    </div>`;
+  toast(pct>=80?'🎉 Чудово!':pct>=50?'💪 Непогано!':'📚 Варто повторити',
+        pct>=80?'success':'info');
+}
+</script>
+</body>
+</html>

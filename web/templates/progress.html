@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Прогрес — Smart Study</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<!DOCTYPE html>
+<html lang="uk" class="{% if dark_mode %}dark{% endif %}">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Smart Study{% endblock %}</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+  // Prevent dark mode flash
+  if(localStorage.getItem('darkMode')==='true' || document.documentElement.classList.contains('dark'))
+    document.documentElement.classList.add('dark');
+</script>
+<style>
+/* ── Design tokens ── */
+:root{
+  --c-primary:#6366f1;--c-primary-dk:#4f46e5;--c-accent:#8b5cf6;
+  --c-success:#22c55e;--c-warn:#f59e0b;--c-danger:#ef4444;
+  --c-bg:#f8fafc;--c-surface:#fff;--c-border:#e2e8f0;
+  --c-text:#111827;--c-muted:#6b7280;--c-subtle:#9ca3af;
+  --r-sm:8px;--r-md:12px;--r-lg:16px;--r-xl:20px;--r-2xl:24px;
+  --sh-sm:0 1px 3px rgba(0,0,0,.08);
+  --sh-md:0 4px 12px rgba(0,0,0,.1);
+  --sh-lg:0 8px 24px rgba(0,0,0,.12);
+  --sh-glow:0 0 0 3px rgba(99,102,241,.25);
+  --font:'system-ui',-apple-system,sans-serif;
+}
+.dark{
+  --c-bg:#0a0f1e;--c-surface:#111827;--c-border:#374151;
+  --c-text:#f1f5f9;--c-muted:#94a3b8;--c-subtle:#64748b;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--c-bg);color:var(--c-text);
+  -webkit-font-smoothing:antialiased;transition:background .2s,color .2s}
+/* ── Card ── */
+.card{background:var(--c-surface);border:1px solid var(--c-border);
+  border-radius:var(--r-xl);box-shadow:var(--sh-sm);transition:box-shadow .2s,transform .2s}
+.card:hover{box-shadow:var(--sh-md)}
+.card-lift:hover{transform:translateY(-2px);box-shadow:var(--sh-lg)}
+/* ── Buttons ── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:var(--r-md);
+  font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .15s;outline:none}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--c-primary);color:white}
+.btn-primary:hover{background:var(--c-primary-dk);box-shadow:var(--sh-glow)}
+.btn-secondary{background:var(--c-surface);color:var(--c-text);border:1.5px solid var(--c-border)}
+.btn-secondary:hover{border-color:var(--c-primary);color:var(--c-primary)}
+.btn-ghost{background:transparent;color:var(--c-muted)}
+.btn-ghost:hover{background:var(--c-border);color:var(--c-text)}
+.btn-danger{background:#fef2f2;color:var(--c-danger);border:1px solid #fecaca}
+.btn-danger:hover{background:var(--c-danger);color:white}
+.btn-sm{padding:5px 12px;font-size:12px;border-radius:var(--r-sm)}
+.btn-lg{padding:12px 24px;font-size:15px;border-radius:var(--r-lg)}
+.btn-icon{padding:8px;border-radius:var(--r-sm)}
+/* ── Input ── */
+.input{width:100%;padding:10px 14px;background:var(--c-surface);border:1.5px solid var(--c-border);
+  border-radius:var(--r-md);font-size:14px;color:var(--c-text);outline:none;transition:border-color .15s}
+.input:focus{border-color:var(--c-primary);box-shadow:var(--sh-glow)}
+.input::placeholder{color:var(--c-subtle)}
+textarea.input{resize:vertical;min-height:80px}
+select.input{cursor:pointer}
+/* ── XP bar ── */
+.xp-track{height:8px;background:var(--c-border);border-radius:99px;overflow:hidden}
+.xp-fill{height:100%;background:linear-gradient(90deg,var(--c-primary),var(--c-accent));
+  border-radius:99px;transition:width 1s ease;position:relative;overflow:hidden}
+.xp-fill::after{content:'';position:absolute;top:0;left:-100%;width:60%;height:100%;
+  background:rgba(255,255,255,.3);transform:skewX(-20deg);animation:xp-shine 2s infinite}
+@keyframes xp-shine{to{left:140%}}
+/* ── Progress bar ── */
+.prog-track{height:6px;background:var(--c-border);border-radius:99px;overflow:hidden}
+.prog-fill{height:100%;border-radius:99px;transition:width .8s ease}
+/* ── Nav ── */
+.nav-link{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--r-md);
+  font-size:13px;font-weight:500;color:var(--c-muted);cursor:pointer;transition:all .15s;
+  text-decoration:none;white-space:nowrap}
+.nav-link:hover{background:rgba(99,102,241,.08);color:var(--c-primary)}
+.nav-link.active{background:rgba(99,102,241,.12);color:var(--c-primary)}
+.nav-link svg{flex-shrink:0;opacity:.8}
+/* ── Badge ── */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;
+  border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.02em}
+.badge-primary{background:rgba(99,102,241,.12);color:var(--c-primary)}
+.badge-success{background:rgba(34,197,94,.12);color:#16a34a}
+.badge-warn{background:rgba(245,158,11,.12);color:#d97706}
+.badge-danger{background:rgba(239,68,68,.12);color:#dc2626}
+.badge-level{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:white;
+  padding:4px 10px;border-radius:99px;font-size:12px;font-weight:700}
+/* ── Tab ── */
+.tab-bar{display:flex;gap:2px;background:var(--c-border);padding:3px;border-radius:var(--r-md)}
+.tab-btn{flex:1;padding:7px 12px;border-radius:var(--r-sm);font-size:13px;font-weight:500;
+  cursor:pointer;border:none;background:transparent;color:var(--c-muted);transition:all .15s}
+.tab-btn.active{background:var(--c-surface);color:var(--c-text);box-shadow:var(--sh-sm)}
+/* ── Section fade ── */
+.page-section{display:none;animation:fadeUp .3s ease}
+.page-section.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+/* ── Toast ── */
+.toast-wrap{position:fixed;top:16px;right:16px;z-index:9000;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:12px 16px;
+  border-radius:var(--r-lg);box-shadow:var(--sh-lg);font-size:13px;font-weight:500;
+  animation:toastIn .3s ease;max-width:320px}
+@keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+.toast-success{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534}
+.toast-error  {background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+.toast-info   {background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8}
+.toast-xp     {background:#eef2ff;border:1px solid #c7d2fe;color:#4338ca}
+/* ── Avatar ── */
+.avatar{border-radius:99px;display:flex;align-items:center;justify-content:center;
+  font-weight:700;color:white;flex-shrink:0}
+.avatar-sm{width:32px;height:32px;font-size:13px}
+.avatar-md{width:40px;height:40px;font-size:16px}
+.avatar-lg{width:56px;height:56px;font-size:22px}
+.avatar-t1{background:linear-gradient(135deg,#6366f1,#8b5cf6)}
+.avatar-t2{background:linear-gradient(135deg,#0ea5e9,#6366f1)}
+.avatar-t3{background:linear-gradient(135deg,#f59e0b,#ef4444)}
+.avatar-t4{background:linear-gradient(135deg,#22c55e,#0ea5e9)}
+.avatar-t5{background:linear-gradient(135deg,#f97316,#ec4899)}
+/* ── Heatmap ── */
+.hm-cell{width:11px;height:11px;border-radius:2px;cursor:pointer;transition:transform .1s}
+.hm-cell:hover{transform:scale(1.5)}
+.hm-0{background:var(--c-border)}
+.hm-1{background:#c7d2fe}.hm-2{background:#818cf8}.hm-3{background:#6366f1}.hm-4{background:#4338ca}
+/* ── Tooltip ── */
+#tooltip{position:fixed;z-index:9999;background:var(--c-text);color:var(--c-bg);
+  font-size:11px;padding:5px 9px;border-radius:6px;pointer-events:none;display:none;white-space:nowrap}
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--c-border);border-radius:99px}
+/* ── AI Chat overlay ── */
+#ai-panel{position:fixed;bottom:80px;right:16px;width:340px;height:460px;
+  background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--r-2xl);
+  box-shadow:var(--sh-lg);display:flex;flex-direction:column;z-index:8000;
+  transform:translateX(400px) scale(.95);opacity:0;pointer-events:none;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1),opacity .25s ease}
+#ai-panel.open{transform:translateX(0) scale(1);opacity:1;pointer-events:all}
+#ai-fab{position:fixed;bottom:16px;right:16px;z-index:8001;width:50px;height:50px;
+  background:linear-gradient(135deg,var(--c-primary),var(--c-accent));
+  border-radius:99px;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;box-shadow:0 4px 20px rgba(99,102,241,.4);
+  transition:transform .2s,box-shadow .2s;border:none}
+#ai-fab:hover{transform:scale(1.1);box-shadow:0 6px 24px rgba(99,102,241,.5)}
+.chat-msg-user{background:var(--c-primary);color:white;border-radius:16px 16px 4px 16px;
+  padding:9px 13px;font-size:13px;max-width:80%;align-self:flex-end}
+.chat-msg-ai  {background:var(--c-border);color:var(--c-text);border-radius:16px 16px 16px 4px;
+  padding:9px 13px;font-size:13px;max-width:88%;align-self:flex-start}
+/* ── Tour ── */
+#tour-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:7000;display:none}
+#tour-card{position:fixed;z-index:7001;width:300px;background:var(--c-surface);
+  border:1px solid var(--c-border);border-radius:var(--r-2xl);box-shadow:var(--sh-lg);
+  padding:20px;display:none;animation:fadeUp .3s ease}
+.tour-dot{width:7px;height:7px;border-radius:99px;background:var(--c-border);transition:background .2s}
+.tour-dot.active{background:var(--c-primary)}
+/* ── Lumio bubble ── */
+.lumio-bubble{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);
+  background:var(--c-surface);border:1.5px solid var(--c-border);border-radius:var(--r-lg);
+  padding:8px 14px;font-size:12px;font-weight:500;color:var(--c-text);
+  white-space:nowrap;box-shadow:var(--sh-md);animation:fadeUp .25s ease;z-index:10}
+.lumio-bubble::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);
+  border:6px solid transparent;border-top-color:var(--c-border)}
+/* ── Misc ── */
+.divider{height:1px;background:var(--c-border);margin:4px 0}
+.tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;
+  font-size:11px;font-weight:600;background:rgba(99,102,241,.1);color:var(--c-primary)}
+.skeleton{background:linear-gradient(90deg,var(--c-border) 25%,rgba(255,255,255,.1) 50%,var(--c-border) 75%);
+  background-size:400% 100%;animation:skeleton 1.5s ease infinite;border-radius:var(--r-sm)}
+@keyframes skeleton{0%{background-position:100% 50%}100%{background-position:0 50%}}
+.highlight{border:2px solid var(--c-primary);box-shadow:var(--sh-glow)}
+</style>
+
+<!-- Shared JS utilities -->
+<script>
+// Toast system
+const Toast = {
+  _wrap: null,
+  _init(){ if(!this._wrap){ this._wrap=document.createElement('div'); this._wrap.className='toast-wrap'; document.body.appendChild(this._wrap); } },
+  show(msg, type='info', duration=3000){
+    this._init();
+    const t=document.createElement('div');
+    const icons={success:'<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>',
+      error:'<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>',
+      info:'<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+      xp:'<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>',
+    };
+    t.className=`toast toast-${type}`;
+    t.innerHTML=`<svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">${icons[type]||icons.info}</svg><span>${msg}</span>`;
+    this._wrap.appendChild(t);
+    setTimeout(()=>{ t.style.opacity='0'; t.style.transform='translateX(20px)'; t.style.transition='all .3s'; setTimeout(()=>t.remove(),300); }, duration);
+  },
+  success(m,d){ this.show(m,'success',d); },
+  error(m,d)  { this.show(m,'error',d);   },
+  info(m,d)   { this.show(m,'info',d);    },
+  xp(amount)  { this.show(`+${amount} XP зароблено!`,'xp',2500); },
+};
+
+// Dark mode
+function toggleDark(){
+  const d = document.documentElement.classList.toggle('dark');
+  localStorage.setItem('darkMode', d);
+  fetch('/api/user/darkmode',{method:'POST',headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},body:JSON.stringify({dark:d})});
+}
+
+// Section switcher
+function showSection(name, allSections){
+  allSections.forEach(s=>{
+    const el=document.getElementById('section-'+s);
+    const nav=document.getElementById('nav-'+s);
+    if(el){ el.classList.remove('active'); }
+    if(nav){ nav.classList.remove('active'); }
+  });
+  const target=document.getElementById('section-'+name);
+  const navTarget=document.getElementById('nav-'+name);
+  if(target) target.classList.add('active');
+  if(navTarget) navTarget.classList.add('active');
+}
+</script>
+
+
+<!--
+  LUMIO — Smart Study Mascot
+  An SVG fox-like digital companion. Inline, no external deps.
+  States via JS: lumio.setState('happy'|'thinking'|'celebrating'|'idle'|'sleeping'|'encouraging')
+-->
+<style>
+.lumio-wrap{position:relative;display:inline-flex;align-items:flex-end;justify-content:center}
+.lumio-svg{transition:transform .3s ease}
+.lumio-wrap:hover .lumio-svg{transform:scale(1.05) rotate(-2deg)}
+/* Idle bob */
+@keyframes lumio-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+/* Celebrate jump */
+@keyframes lumio-jump{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-14px) scale(1.08)}70%{transform:translateY(-6px) scale(.97)}}
+/* Thinking tilt */
+@keyframes lumio-think{0%,100%{transform:rotate(0)}50%{transform:rotate(6deg)}}
+/* Sleeping breathe */
+@keyframes lumio-sleep{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.96)}}
+/* Encouraging pulse */
+@keyframes lumio-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+/* Tail wag */
+@keyframes lumio-tail{0%,100%{transform:rotate(0)}30%{transform:rotate(12deg)}70%{transform:rotate(-8deg)}}
+/* Eye blink */
+@keyframes lumio-blink{0%,90%,100%{scaleY:1}95%{transform:scaleY(.05)}}
+/* XP float */
+@keyframes xp-float{0%{opacity:0;transform:translateY(0) scale(.8)}20%{opacity:1;transform:translateY(-8px) scale(1.1)}80%{opacity:1;transform:translateY(-32px)}100%{opacity:0;transform:translateY(-48px) scale(.9)}}
+.xp-float-el{position:absolute;top:-8px;left:50%;transform:translateX(-50%);
+  font-size:13px;font-weight:700;color:#6366f1;pointer-events:none;
+  animation:xp-float 1.4s ease forwards}
+/* Speech bubble */
+.lumio-bubble{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  background:white;border:1.5px solid #e2e8f0;border-radius:12px;
+  padding:7px 12px;font-size:12px;font-weight:500;color:#374151;
+  white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.1);
+  animation:fadeIn .25s ease;pointer-events:none;z-index:10}
+.dark .lumio-bubble{background:#1f2937;border-color:#374151;color:#e2e8f0}
+.lumio-bubble::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);
+  border:6px solid transparent;border-top-color:white}
+.dark .lumio-bubble::after{border-top-color:#1f2937}
+@keyframes fadeIn{from{opacity:0;transform:translateX(-50%) translateY(4px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+</style>
+
+<!-- Lumio SVG — scalable via width/height on wrapper -->
+<template id="lumio-template">
+<div class="lumio-wrap" id="lumio-root">
+  <div id="lumio-bubble-wrap"></div>
+  <svg id="lumio-svg" class="lumio-svg" width="72" height="80" viewBox="0 0 72 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <!-- Tail -->
+    <g id="lumio-tail" style="transform-origin:20px 62px">
+      <ellipse cx="16" cy="65" rx="11" ry="7" fill="#f97316" transform="rotate(-20 16 65)"/>
+      <ellipse cx="16" cy="65" rx="7" ry="4" fill="#fed7aa" transform="rotate(-20 16 65)"/>
+    </g>
+    <!-- Body -->
+    <ellipse cx="36" cy="56" rx="20" ry="18" fill="#f97316"/>
+    <ellipse cx="36" cy="58" rx="13" ry="11" fill="#fed7aa"/>
+    <!-- Legs -->
+    <rect x="20" y="68" width="9" height="10" rx="4" fill="#f97316"/>
+    <rect x="43" y="68" width="9" height="10" rx="4" fill="#f97316"/>
+    <!-- Paws -->
+    <ellipse cx="24" cy="78" rx="6" ry="3.5" fill="#fb923c"/>
+    <ellipse cx="48" cy="78" rx="6" ry="3.5" fill="#fb923c"/>
+    <!-- Head -->
+    <ellipse cx="36" cy="34" rx="18" ry="17" fill="#f97316"/>
+    <!-- Ears -->
+    <polygon points="18,22 12,6 26,16" fill="#f97316"/>
+    <polygon points="54,22 60,6 46,16" fill="#f97316"/>
+    <polygon points="19,21 14,9 25,17" fill="#fda4af"/>
+    <polygon points="53,21 58,9 47,17" fill="#fda4af"/>
+    <!-- Face white patch -->
+    <ellipse cx="36" cy="36" rx="11" ry="10" fill="#fed7aa"/>
+    <!-- Eyes -->
+    <g id="lumio-eye-l">
+      <ellipse cx="29" cy="31" rx="4.5" ry="4.5" fill="white"/>
+      <ellipse cx="30" cy="31" rx="2.5" ry="2.5" fill="#1e1b4b"/>
+      <ellipse cx="30.8" cy="30" rx="1" ry="1" fill="white"/>
+    </g>
+    <g id="lumio-eye-r">
+      <ellipse cx="43" cy="31" rx="4.5" ry="4.5" fill="white"/>
+      <ellipse cx="44" cy="31" rx="2.5" ry="2.5" fill="#1e1b4b"/>
+      <ellipse cx="44.8" cy="30" rx="1" ry="1" fill="white"/>
+    </g>
+    <!-- Nose -->
+    <ellipse cx="36" cy="38" rx="2.5" ry="1.8" fill="#c2410c"/>
+    <!-- Mouth (happy) -->
+    <path id="lumio-mouth" d="M31 41 Q36 45 41 41" stroke="#c2410c" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+    <!-- Indigo scarf/gem -->
+    <rect x="26" y="47" width="20" height="6" rx="3" fill="#6366f1"/>
+    <ellipse cx="36" cy="50" rx="4" ry="3" fill="#818cf8"/>
+    <ellipse cx="36" cy="50" rx="2" ry="1.5" fill="white" opacity=".7"/>
+    <!-- Blush -->
+    <ellipse cx="22" cy="38" rx="4" ry="2.5" fill="#fca5a5" opacity=".6"/>
+    <ellipse cx="50" cy="38" rx="4" ry="2.5" fill="#fca5a5" opacity=".6"/>
+  </svg>
+</div>
+</template>
+
+<script>
+// ── Lumio mascot controller ────────────────────────────────────────────────
+const Lumio = (() => {
+  const STATES = {
+    idle:        { anim:'lumio-bob 2.5s ease-in-out infinite',   tail:true,  msg:null },
+    happy:       { anim:'lumio-jump .8s ease',                   tail:true,  msg:'Чудово!' },
+    thinking:    { anim:'lumio-think 1.2s ease-in-out infinite', tail:false, msg:'Думаю...' },
+    celebrating: { anim:'lumio-jump .6s ease 3',                 tail:true,  msg:'🎉 Так тримати!' },
+    sleeping:    { anim:'lumio-sleep 2s ease-in-out infinite',   tail:false, msg:'Zzz...' },
+    encouraging: { anim:'lumio-pulse 1s ease-in-out infinite',   tail:true,  msg:'Ти можеш!' },
+  };
+
+  let currentRoot = null;
+
+  function mount(container, size=72) {
+    const tpl = document.getElementById('lumio-template');
+    if(!tpl || !container) return;
+    const clone = tpl.content.cloneNode(true);
+    container.appendChild(clone);
+    currentRoot = container.querySelector('#lumio-root');
+    const svg = container.querySelector('#lumio-svg');
+    if(svg && size !== 72){
+      const ratio = size/72;
+      svg.setAttribute('width', size);
+      svg.setAttribute('height', Math.round(80*ratio));
+    }
+    setState('idle');
+  }
+
+  function setState(state, customMsg) {
+    if(!currentRoot) return;
+    const cfg = STATES[state] || STATES.idle;
+    const svg = currentRoot.querySelector('#lumio-svg');
+    const tail= currentRoot.querySelector('#lumio-tail');
+    const bubWrap = currentRoot.querySelector('#lumio-bubble-wrap');
+
+    if(svg) svg.style.animation = cfg.anim;
+    if(tail) tail.style.animation = cfg.tail ? 'lumio-tail 1.2s ease-in-out infinite' : '';
+
+    // Mouth expression
+    const mouth = currentRoot.querySelector('#lumio-mouth');
+    if(mouth){
+      if(state === 'sleeping') mouth.setAttribute('d','M31 41 Q36 39 41 41');
+      else if(state === 'thinking') mouth.setAttribute('d','M31 42 Q36 41 41 42');
+      else mouth.setAttribute('d','M31 41 Q36 45 41 41');
+    }
+
+    // Speech bubble
+    const msg = customMsg || cfg.msg;
+    if(bubWrap){
+      bubWrap.innerHTML = '';
+      if(msg){
+        const bub = document.createElement('div');
+        bub.className = 'lumio-bubble';
+        bub.textContent = msg;
+        bubWrap.appendChild(bub);
+        setTimeout(()=>{ if(bub.parentNode) bub.remove(); }, 3000);
+      }
+    }
+  }
+
+  function showXP(amount) {
+    if(!currentRoot) return;
+    const el = document.createElement('div');
+    el.className = 'xp-float-el';
+    el.textContent = `+${amount} XP`;
+    currentRoot.appendChild(el);
+    setTimeout(()=>el.remove(), 1500);
+    setState('happy');
+    setTimeout(()=>setState('idle'), 1000);
+  }
+
+  function speak(msg, state='idle') {
+    setState(state, msg);
+  }
+
+  return { mount, setState, showXP, speak };
+})();
+</script>
+
+</head>
+<body class="bg-gray-50 min-h-screen">
+
+<header class="bg-indigo-700 text-white py-4 px-6 shadow">
+  <div class="max-w-3xl mx-auto flex items-center gap-3">
+    <span class="text-2xl">📊</span>
+    <div>
+      <h1 class="font-bold text-lg">Мій прогрес</h1>
+      <p class="text-indigo-200 text-sm">@{{ user.username or user.telegram_id }}</p>
+    </div>
+  </div>
+</header>
+
+<div class="max-w-3xl mx-auto px-6 py-6 space-y-6">
+
+  <!-- Summary cards -->
+  <div class="grid grid-cols-3 gap-4">
+    <div class="bg-white rounded-xl shadow-sm p-5 text-center">
+      <div class="text-3xl font-bold text-indigo-600">{{ total_tests }}</div>
+      <div class="text-gray-500 text-sm mt-1">Тестів пройдено</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm p-5 text-center">
+      <div class="text-3xl font-bold text-green-600">{{ avg_score }}%</div>
+      <div class="text-gray-500 text-sm mt-1">Середній результат</div>
+    </div>
+    <div class="bg-white rounded-xl shadow-sm p-5 text-center">
+      <div class="text-3xl font-bold text-purple-600">{{ materials | length }}</div>
+      <div class="text-gray-500 text-sm mt-1">Матеріалів</div>
+    </div>
+  </div>
+
+  {% if stats %}
+  <!-- Chart -->
+  <div class="bg-white rounded-xl shadow-sm p-6">
+    <h2 class="font-semibold text-gray-700 mb-4">Результати по тестах</h2>
+    <canvas id="progressChart" height="120"></canvas>
+  </div>
+
+  <!-- History -->
+  <div class="bg-white rounded-xl shadow-sm p-6">
+    <h2 class="font-semibold text-gray-700 mb-4">Історія тестів</h2>
+    <div class="space-y-3">
+      {% for s in stats %}
+      <div class="flex items-center justify-between p-3 bg-gray-50 rounded-lg">
+        <div>
+          <p class="text-sm font-medium text-gray-800">{{ s.title }}</p>
+          <p class="text-xs text-gray-500">{{ s.date }}</p>
+        </div>
+        <div class="text-right">
+          <span class="text-sm font-bold {% if s.percent >= 80 %}text-green-600{% elif s.percent >= 50 %}text-yellow-600{% else %}text-red-600{% endif %}">
+            {{ s.percent }}%
+          </span>
+          <p class="text-xs text-gray-500">{{ s.score }}/{{ s.total }}</p>
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+  {% else %}
+  <div class="bg-white rounded-xl shadow-sm p-12 text-center text-gray-400">
+    <div class="text-4xl mb-3">📚</div>
+    <p>Ще немає результатів. Пройди тест!</p>
+  </div>
+  {% endif %}
+
+  <!-- Materials -->
+  {% if materials %}
+  <div class="bg-white rounded-xl shadow-sm p-6">
+    <h2 class="font-semibold text-gray-700 mb-4">Мої матеріали</h2>
+    <div class="space-y-2">
+      {% for m in materials %}
+      <a href="/m/{{ m.uuid }}" class="flex items-center justify-between p-3 bg-gray-50 rounded-lg hover:bg-indigo-50 transition-colors">
+        <span class="text-sm text-gray-800">{{ m.title }}</span>
+        <span class="text-xs text-indigo-500">{{ m.created_at.strftime('%d.%m.%Y') }} →</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+  {% endif %}
+</div>
+
+{% if stats %}
+<script>
+const labels = {{ stats | map(attribute='title') | list | tojson }};
+const scores = {{ stats | map(attribute='percent') | list | tojson }};
+const ctx = document.getElementById('progressChart').getContext('2d');
+new Chart(ctx, {
+  type: 'bar',
+  data: {
+    labels: labels.map(l => l.length > 20 ? l.slice(0,20)+'…' : l),
+    datasets: [{ label: 'Результат %', data: scores, backgroundColor: '#6366f1', borderRadius: 6 }]
+  },
+  options: {
+    plugins: { legend: { display: false } },
+    scales: { y: { min: 0, max: 100, ticks: { callback: v => v + '%' } } }
+  }
+});
+</script>
+{% endif %}
+</body>
+</html>

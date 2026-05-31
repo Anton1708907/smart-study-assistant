@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{ group.title }} — Smart Study</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script>if(localStorage.getItem('darkMode')==='true')document.documentElement.classList.add('dark');</script>
+<style>
+  .dark body{background:#0f172a;color:#e2e8f0}
+  .dark .card{background:#1e293b!important;border-color:#334155!important}
+  .dark .bg-white{background:#1e293b!important}
+  .dark .bg-gray-50{background:#0f172a!important}
+  .dark .border-gray-100,.dark .border-gray-200{border-color:#334155!important}
+  .dark .text-gray-800{color:#e2e8f0!important}
+  .dark .text-gray-600{color:#94a3b8!important}
+  .dark .text-gray-500{color:#64748b!important}
+  .dark .opt-btn{background:#1e293b!important;border-color:#334155!important;color:#cbd5e1!important}
+  .tab-active{border-bottom:2px solid #6366f1;color:#6366f1;font-weight:500}
+  /* Card flip */
+  .card-inner{transition:transform .5s;transform-style:preserve-3d}
+  .card-flipped .card-inner{transform:rotateY(180deg)}
+  .card-front,.card-back{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+  .card-back{transform:rotateY(180deg)}
+  @keyframes fadeIn{from{opacity:0;transform:translateY(-8px)}to{opacity:1;transform:translateY(0)}}
+  .toast{animation:fadeIn .25s ease;border-radius:12px;padding:10px 16px;font-size:13px;color:white}
+  .opt-btn{padding:6px 14px;border-radius:10px;font-size:13px;border:1.5px solid #e2e8f0;
+    background:white;cursor:pointer;transition:all .15s;color:#374151}
+  .opt-btn:hover,.opt-btn.active{border-color:#6366f1;background:#eef2ff;color:#4338ca}
+</style>
+{% include 'components/base.html' %}
+</head>
+<body class="bg-gray-50 min-h-screen">
+<div id="toasts" class="fixed top-4 right-4 z-50 space-y-2 pointer-events-none max-w-xs"></div>
+
+<!-- Generation settings modal -->
+<div id="gen-modal" class="hidden fixed inset-0 bg-black/40 z-40 flex items-center justify-center px-4">
+  <div class="bg-white dark:bg-slate-800 rounded-2xl p-6 w-full max-w-sm shadow-xl">
+    <div class="flex items-center justify-between mb-5">
+      <h3 class="font-bold text-gray-800" id="gen-modal-title">⚙️ Налаштування</h3>
+      <button onclick="document.getElementById('gen-modal').classList.add('hidden')" class="text-gray-400 text-xl">✕</button>
+    </div>
+    <div class="mb-4">
+      <p class="text-sm font-medium text-gray-700 mb-2">Кількість</p>
+      <div class="flex gap-2 flex-wrap" id="count-btns">
+        <button class="opt-btn" onclick="setCount(5,this)">5</button>
+        <button class="opt-btn active" onclick="setCount(10,this)">10</button>
+        <button class="opt-btn" onclick="setCount(15,this)">15</button>
+        <button class="opt-btn" onclick="setCount(20,this)">20</button>
+      </div>
+    </div>
+    <div class="mb-5">
+      <p class="text-sm font-medium text-gray-700 mb-2">Складність</p>
+      <div class="flex gap-2">
+        <button id="d-easy"   onclick="setDiff('easy')"   class="opt-btn flex-1">🟢 Легко</button>
+        <button id="d-medium" onclick="setDiff('medium')" class="opt-btn flex-1 active">🟡 Середньо</button>
+        <button id="d-hard"   onclick="setDiff('hard')"   class="opt-btn flex-1">🔴 Важко</button>
+      </div>
+    </div>
+    <div class="flex gap-2">
+      <button onclick="document.getElementById('gen-modal').classList.add('hidden')"
+        class="flex-1 py-2.5 border border-gray-200 rounded-xl text-sm text-gray-600">Скасувати</button>
+      <button onclick="runGeneration()"
+        class="flex-1 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-medium hover:bg-indigo-700">Генерувати</button>
+    </div>
+  </div>
+</div>
+
+<!-- Header -->
+<header class="bg-white border-b border-gray-100 sticky top-0 z-20">
+  <div class="max-w-4xl mx-auto px-4 py-3 flex items-center gap-3">
+    <a href="/groups?token={{ token }}" class="text-gray-400 hover:text-indigo-600 text-lg p-1">←</a>
+    <div class="flex-1 min-w-0">
+      <h1 class="font-bold text-gray-800 truncate">📂 {{ group.title }}</h1>
+      {% if group.description %}<p class="text-xs text-gray-400 truncate">{{ group.description }}</p>{% endif %}
+    </div>
+    <div class="flex gap-2 flex-shrink-0">
+      <button onclick="openGen('quiz')"
+        class="px-3 py-1.5 text-xs font-medium bg-purple-100 text-purple-700 rounded-xl hover:bg-purple-200">
+        📝 Тест групи
+      </button>
+      <button onclick="openGen('flashcards')"
+        class="px-3 py-1.5 text-xs font-medium bg-indigo-100 text-indigo-700 rounded-xl hover:bg-indigo-200">
+        📇 Картки групи
+      </button>
+    </div>
+  </div>
+</header>
+
+<!-- Tabs -->
+<div class="bg-white border-b border-gray-100 sticky top-14 z-10 shadow-sm">
+  <div class="max-w-4xl mx-auto px-4 flex">
+    <button onclick="showTab('materials')"  id="tab-materials"  class="tab-active px-5 py-3 text-sm text-gray-500">
+      📄 Матеріали <span class="ml-1 text-xs bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full">{{ materials|length }}</span>
+    </button>
+    <button onclick="showTab('flashcards')" id="tab-flashcards" class="px-5 py-3 text-sm text-gray-500 hover:text-indigo-600">
+      📇 Картки <span class="ml-1 text-xs bg-gray-100 text-gray-500 px-1.5 py-0.5 rounded-full" id="fc-tab-count">—</span>
+    </button>
+    <button onclick="showTab('quiz')"       id="tab-quiz"       class="px-5 py-3 text-sm text-gray-500 hover:text-indigo-600">
+      📝 Тест {% if has_group_quiz %}<span class="ml-1 text-xs bg-purple-100 text-purple-600 px-1.5 py-0.5 rounded-full">{{ group_quiz_count }}</span>{% endif %}
+    </button>
+  </div>
+</div>
+
+<div class="max-w-4xl mx-auto px-4 py-5">
+
+  <!-- ① MATERIALS -->
+  <div id="section-materials">
+    {% if materials %}
+    <div class="space-y-2">
+      {% for m in materials %}
+      <a href="/m/{{ m.uuid }}?token={{ token }}"
+        class="flex items-center gap-3 p-4 bg-white border border-gray-100 rounded-2xl hover:border-indigo-300 hover:bg-indigo-50 transition-all group card">
+        <span class="text-xl">{% if m.is_favorite %}⭐{% else %}📄{% endif %}</span>
+        <div class="flex-1 min-w-0">
+          <p class="font-medium text-gray-800 group-hover:text-indigo-700 text-sm truncate">{{ m.title }}</p>
+          <p class="text-xs text-gray-400">{{ m.created_at.strftime('%d.%m.%Y') }}</p>
+        </div>
+        <span class="text-gray-300 group-hover:text-indigo-400 text-lg">→</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="text-center py-12 bg-white rounded-2xl border border-gray-100">
+      <div class="text-4xl mb-3">📭</div>
+      <p class="text-gray-500 font-medium">Немає матеріалів у цій групі</p>
+      <p class="text-sm text-gray-400 mt-1">Перейди до
+        <a href="/groups?token={{ token }}" class="text-indigo-500 hover:underline">Груп</a>
+        і призначи матеріали
+      </p>
+    </div>
+    {% endif %}
+  </div>
+
+  <!-- ② FLASHCARDS — full practice mode like material page -->
+  <div id="section-flashcards" class="hidden">
+
+    <!-- Loading state -->
+    <div id="fc-loading" class="text-center py-12 text-gray-400">
+      <div class="text-4xl mb-3 animate-pulse">📇</div>
+      <p>Завантаження карток...</p>
+    </div>
+
+    <!-- Empty state -->
+    <div id="fc-empty" class="hidden text-center py-12 bg-white rounded-2xl border border-gray-100">
+      <div class="text-4xl mb-3">📭</div>
+      <p class="font-medium text-gray-700 mb-2">Картки ще не згенеровані</p>
+      <p class="text-sm text-gray-400 mb-5">Натисни "Картки групи" щоб згенерувати картки з усіх матеріалів групи</p>
+      <button onclick="openGen('flashcards')"
+        class="px-6 py-2.5 bg-indigo-600 text-white rounded-xl text-sm font-medium hover:bg-indigo-700">
+        📇 Згенерувати картки
+      </button>
+    </div>
+
+    <!-- Practice UI -->
+    <div id="fc-practice" class="hidden">
+
+      <!-- Progress bar -->
+      <div class="flex items-center gap-3 mb-4">
+        <div class="flex-1 h-1.5 bg-gray-100 rounded-full overflow-hidden">
+          <div id="fc-bar" class="h-full bg-indigo-500 rounded-full transition-all duration-300" style="width:0%"></div>
+        </div>
+        <span id="fc-counter" class="text-xs text-gray-400 flex-shrink-0 font-medium">1/0</span>
+      </div>
+
+      <!-- Card -->
+      <div class="relative cursor-pointer select-none mb-4" style="height:220px"
+           id="gfc-card" onclick="flipCard()">
+        <div class="card-inner w-full h-full relative">
+          <div class="card-front absolute inset-0 bg-white border border-gray-200 rounded-2xl flex flex-col items-center justify-center p-8 card">
+            <p class="text-[10px] uppercase tracking-widest text-indigo-300 mb-3">Поняття</p>
+            <p class="text-gray-800 text-center font-medium text-base leading-snug" id="gfc-front"></p>
+            <button onclick="event.stopPropagation();speakCard('front')"
+              class="mt-4 text-xs text-gray-300 hover:text-indigo-500 px-3 py-1 rounded-lg hover:bg-gray-50 transition-colors">
+              🔊 Прочитати
+            </button>
+          </div>
+          <div class="card-back absolute inset-0 bg-gradient-to-br from-indigo-600 to-purple-700 rounded-2xl flex flex-col items-center justify-center p-8">
+            <p class="text-[10px] uppercase tracking-widest text-indigo-200 mb-3">Відповідь</p>
+            <p class="text-white text-center text-sm leading-relaxed" id="gfc-back"></p>
+            <button onclick="event.stopPropagation();speakCard('back')"
+              class="mt-4 text-xs text-indigo-200 hover:text-white px-3 py-1 rounded-lg hover:bg-white/10 transition-colors">
+              🔊 Прочитати
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <p class="text-center text-xs text-gray-400 mb-4">Натисни на картку щоб перевернути</p>
+
+      <!-- Navigation -->
+      <div class="flex gap-2 mb-3">
+        <button onclick="prevCard()" class="flex-1 py-2.5 bg-white border border-gray-200 text-gray-600 rounded-xl text-sm hover:bg-gray-50">← Назад</button>
+        <button onclick="nextCard()" class="flex-1 py-2.5 bg-indigo-600 text-white rounded-xl text-sm hover:bg-indigo-700">Далі →</button>
+      </div>
+
+      <!-- Add to library -->
+      <div class="flex gap-2">
+        <button onclick="addCurrentToLib()"
+          class="flex-1 py-2.5 bg-green-50 border border-green-200 text-green-700 rounded-xl text-sm hover:bg-green-100 transition-colors">
+          ➕ До бібліотеки
+        </button>
+        <button onclick="addAllToLib()"
+          class="flex-1 py-2.5 bg-green-600 text-white rounded-xl text-sm hover:bg-green-700 transition-colors">
+          📚 Всі до бібліотеки
+        </button>
+      </div>
+
+      <!-- Card list toggle -->
+      <div class="mt-6">
+        <button onclick="toggleCardList()"
+          class="w-full py-2.5 border border-dashed border-gray-200 text-gray-500 rounded-xl text-sm hover:border-indigo-300 hover:text-indigo-600 transition-colors">
+          📋 Показати всі картки списком
+        </button>
+        <div id="card-list" class="hidden mt-3 space-y-2"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ③ QUIZ -->
+  <div id="section-quiz" class="hidden">
+    {% if has_group_quiz %}
+    <div id="quiz-area"></div>
+    {% else %}
+    <div class="text-center py-12 bg-white rounded-2xl border border-gray-100">
+      <div class="text-4xl mb-4">📝</div>
+      <p class="font-medium text-gray-700 mb-2">Тест для групи ще не згенеровано</p>
+      <p class="text-sm text-gray-400 mb-5">Питання будуть взяті з усіх матеріалів цієї групи</p>
+      <button onclick="openGen('quiz')"
+        class="px-6 py-2.5 bg-purple-600 text-white rounded-xl text-sm font-medium hover:bg-purple-700">
+        📝 Згенерувати тест
+      </button>
+    </div>
+    {% endif %}
+  </div>
+
+</div>
+
+<script>
+const GROUP_ID  = {{ group.id }};
+const TOKEN     = "{{ token }}";
+const QUIZ_DATA = {{ quiz_data | safe }};
+
+let genType = 'quiz', genCount = 10, genDiff = 'medium';
+let groupCards = [], curCard = 0, isFlipped = false;
+
+// ── Toast ─────────────────────────────────────────────────────────────────────
+function toast(msg, type='success'){
+  const c = {success:'bg-green-500',error:'bg-red-500',info:'bg-indigo-500',warn:'bg-amber-500'};
+  const el = document.createElement('div');
+  el.className = `toast pointer-events-auto shadow-lg ${c[type]||c.info}`;
+  el.textContent = msg;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(()=>el.remove(), 2500);
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+function showTab(name){
+  ['materials','flashcards','quiz'].forEach(t=>{
+    document.getElementById('section-'+t).classList.add('hidden');
+    document.getElementById('tab-'+t).classList.remove('tab-active');
+  });
+  document.getElementById('section-'+name).classList.remove('hidden');
+  document.getElementById('tab-'+name).classList.add('tab-active');
+  if(name==='flashcards') loadGroupCards();
+  if(name==='quiz' && QUIZ_DATA.length) renderQuestion();
+}
+
+// ── Generation settings ───────────────────────────────────────────────────────
+function openGen(type){
+  genType = type;
+  document.getElementById('gen-modal-title').textContent =
+    type === 'quiz' ? '⚙️ Генерація тесту групи' : '⚙️ Генерація карток групи';
+  document.getElementById('gen-modal').classList.remove('hidden');
+}
+function setCount(n, btn){
+  genCount = n;
+  document.querySelectorAll('#count-btns .opt-btn').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+}
+function setDiff(d){
+  genDiff = d;
+  ['easy','medium','hard'].forEach(k=>{
+    document.getElementById('d-'+k).classList.toggle('active', k===d);
+  });
+}
+
+async function runGeneration(){
+  document.getElementById('gen-modal').classList.add('hidden');
+  toast('🤖 Генерую...', 'info');
+
+  if(genType === 'quiz'){
+    const r = await fetch(`/api/groups/${GROUP_ID}/generate-quiz`,{
+      method:'POST', headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},
+      body: JSON.stringify({count:genCount, difficulty:genDiff})
+    });
+    const d = await r.json();
+    if(d.ok){ toast(`✅ Тест: ${d.count} питань`); setTimeout(()=>location.reload(), 800); }
+    else toast('❌ Помилка: '+d.error, 'error');
+  } else {
+    const r = await fetch(`/api/groups/${GROUP_ID}/flashcards/generate`,{
+      method:'POST', headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},
+      body: JSON.stringify({count:genCount, difficulty:genDiff})
+    });
+    const d = await r.json();
+    if(d.ok){ toast(`✅ Згенеровано ${d.count} карток`); loadGroupCards(); }
+    else toast('❌ Помилка: '+d.error, 'error');
+  }
+}
+
+// ── Group Flashcards ──────────────────────────────────────────────────────────
+async function loadGroupCards(){
+  document.getElementById('fc-loading').classList.remove('hidden');
+  document.getElementById('fc-empty').classList.add('hidden');
+  document.getElementById('fc-practice').classList.add('hidden');
+
+  try {
+    const r = await fetch(`/api/groups/${GROUP_ID}/flashcards`,{
+      headers:{'ngrok-skip-browser-warning':'true'}
+    });
+    groupCards = await r.json();
+  } catch(e){ groupCards = []; }
+
+  document.getElementById('fc-loading').classList.add('hidden');
+  document.getElementById('fc-tab-count').textContent = groupCards.length || '0';
+
+  if(!groupCards.length){
+    document.getElementById('fc-empty').classList.remove('hidden');
+    return;
+  }
+
+  curCard = 0;
+  document.getElementById('fc-practice').classList.remove('hidden');
+  renderCard();
+  renderCardList();
+}
+
+function renderCard(){
+  if(!groupCards.length) return;
+  const c = groupCards[curCard];
+  document.getElementById('gfc-front').textContent = c.front;
+  document.getElementById('gfc-back').textContent  = c.back;
+  document.getElementById('fc-counter').textContent = `${curCard+1}/${groupCards.length}`;
+  document.getElementById('fc-bar').style.width = `${(curCard/groupCards.length)*100}%`;
+  document.getElementById('gfc-card').classList.remove('card-flipped');
+  isFlipped = false;
+}
+
+function flipCard(){
+  isFlipped = !isFlipped;
+  document.getElementById('gfc-card').classList.toggle('card-flipped', isFlipped);
+}
+function nextCard(){ curCard = (curCard+1)%groupCards.length; renderCard(); }
+function prevCard(){ curCard = (curCard-1+groupCards.length)%groupCards.length; renderCard(); }
+
+function speakCard(side){
+  const text = side==='front'
+    ? document.getElementById('gfc-front').textContent
+    : document.getElementById('gfc-back').textContent;
+  if(!text || !window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const utt = new SpeechSynthesisUtterance(text);
+  utt.lang = /[а-яіїєА-ЯІЇЄ]/.test(text) ? 'uk-UA' : 'en-US';
+  window.speechSynthesis.speak(utt);
+}
+
+function renderCardList(){
+  const list = document.getElementById('card-list');
+  list.innerHTML = groupCards.map((c,i)=>`
+    <div class="p-3 bg-white border border-gray-100 rounded-xl cursor-pointer hover:border-indigo-300 transition-colors card"
+         onclick="curCard=${i};renderCard();window.scrollTo({top:0,behavior:'smooth'})">
+      <p class="font-medium text-gray-800 text-sm">${c.front}</p>
+      <p class="text-gray-500 text-xs mt-0.5 line-clamp-1">${c.back}</p>
+    </div>`).join('');
+}
+
+let cardListVisible = false;
+function toggleCardList(){
+  cardListVisible = !cardListVisible;
+  document.getElementById('card-list').classList.toggle('hidden', !cardListVisible);
+}
+
+async function addCurrentToLib(){
+  if(!groupCards.length) return;
+  const c = groupCards[curCard];
+  const r = await fetch('/api/my-flashcards',{
+    method:'POST', headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},
+    body: JSON.stringify({front:c.front, back:c.back})
+  });
+  const d = await r.json();
+  toast(d.ok ? '✅ Додано до бібліотеки' : '⚠️ Помилка', d.ok?'success':'error');
+}
+
+async function addAllToLib(){
+  if(!groupCards.length){ toast('Немає карток','info'); return; }
+  const r = await fetch(`/api/groups/${GROUP_ID}/flashcards/copy-to-library`,{
+    method:'POST', headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},
+    body: JSON.stringify({card_ids:[]})
+  });
+  const d = await r.json();
+  if(d.ok) toast(`✅ ${d.added} карток додано до бібліотеки`);
+}
+
+// ── Quiz ──────────────────────────────────────────────────────────────────────
+let qIdx=0, qScore=0, qAnswered=false, qMistakes=[];
+
+function renderQuestion(){
+  if(!QUIZ_DATA.length) return;
+  if(qIdx===0) qMistakes = [];
+  const q   = QUIZ_DATA[qIdx];
+  const pct = Math.round(qIdx/QUIZ_DATA.length*100);
+  document.getElementById('quiz-area').innerHTML = `
+    <div class="mb-4">
+      <div class="flex justify-between text-xs text-gray-400 mb-1.5">
+        <span>Питання ${qIdx+1}/${QUIZ_DATA.length}</span>
+        <span>${qScore} правильних</span>
+      </div>
+      <div class="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+        <div class="h-full bg-purple-500 rounded-full transition-all" style="width:${pct}%"></div>
+      </div>
+    </div>
+    <div class="bg-white border border-gray-100 rounded-2xl p-5 mb-4 card">
+      <p class="font-medium text-gray-800">${q.question}</p>
+    </div>
+    <div class="space-y-2">
+      ${q.options.map(opt=>`
+        <button onclick="answer(this,'${esc(opt)}','${esc(q.correct)}')"
+          class="w-full text-left px-4 py-3 bg-white border border-gray-200 rounded-xl text-sm text-gray-700
+                 hover:border-purple-400 hover:bg-purple-50 transition-all card">
+          ${opt}
+        </button>`).join('')}
+    </div>`;
+  qAnswered = false;
+}
+
+function esc(s){ return (s||'').replace(/\\/g,'\\\\').replace(/'/g,"\\'"); }
+
+function answer(btn, sel, cor){
+  if(qAnswered) return;
+  qAnswered = true;
+  const ok = sel === cor;
+  document.querySelectorAll('#quiz-area button').forEach(b=>{
+    b.disabled = true;
+    if(b.textContent.trim()===cor)
+      b.className = b.className + ' !bg-green-50 !border-green-400 !text-green-800';
+  });
+  if(ok){
+    qScore++;
+    btn.className = btn.className + ' !bg-green-50 !border-green-400 !text-green-800';
+  } else {
+    btn.className = btn.className + ' !bg-red-50 !border-red-400 !text-red-700';
+    qMistakes.push({q: QUIZ_DATA[qIdx].question, cor});
+  }
+  setTimeout(()=>{ qIdx++; if(qIdx>=QUIZ_DATA.length) showResult(); else renderQuestion(); }, 1100);
+}
+
+function showResult(){
+  const pct = Math.round(qScore/QUIZ_DATA.length*100);
+  document.getElementById('quiz-area').innerHTML = `
+    <div class="text-center py-8">
+      <div class="text-5xl mb-3">${pct>=80?'🎉':pct>=50?'💪':'📚'}</div>
+      <h2 class="text-2xl font-bold text-gray-800 mb-1">${qScore}/${QUIZ_DATA.length}</h2>
+      <p class="text-gray-400 text-sm mb-4">${pct}%</p>
+      ${qMistakes.length ?
+        '<div class="text-left space-y-2 mb-5">' +
+        qMistakes.map(m=>`
+          <div class="bg-red-50 rounded-xl p-3 text-xs">
+            <p class="text-gray-700">${m.q}</p>
+            <p class="text-green-700 mt-1">✅ ${m.cor}</p>
+          </div>`).join('') + '</div>' : ''}
+      <button onclick="qIdx=0;qScore=0;qAnswered=false;qMistakes=[];renderQuestion()"
+        class="px-6 py-3 bg-purple-600 text-white rounded-xl font-medium hover:bg-purple-700 text-sm">
+        🔄 Пройти ще раз
+      </button>
+    </div>`;
+  toast(pct>=80?'🎉 Чудово!':pct>=50?'💪 Непогано!':'📚 Варто повторити',
+        pct>=80?'success':'info');
+}
+</script>
+</body>
+</html>

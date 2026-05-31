@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Мої картки — Smart Study</title>
+<script>if(localStorage.getItem('darkMode')==='true')document.documentElement.classList.add('dark');</script>
+<style>
+:root{--c-primary:#6366f1;--c-primary-dk:#4f46e5;--c-accent:#8b5cf6;--c-success:#22c55e;--c-warn:#f59e0b;--c-danger:#ef4444;--c-bg:#f8fafc;--c-surface:#ffffff;--c-border:#e2e8f0;--c-text:#111827;--c-muted:#6b7280;--c-subtle:#9ca3af;--r-sm:8px;--r-md:12px;--r-lg:16px;--r-xl:20px;--r-2xl:24px;--sh-sm:0 1px 3px rgba(0,0,0,.07);--sh-md:0 4px 14px rgba(0,0,0,.09);--sh-lg:0 8px 28px rgba(0,0,0,.12);}
+.dark{--c-bg:#0a0f1e;--c-surface:#111827;--c-border:#1f2937;--c-text:#f1f5f9;--c-muted:#94a3b8;--c-subtle:#4b5563;}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{font-family:system-ui,-apple-system,sans-serif;background:var(--c-bg);color:var(--c-text);-webkit-font-smoothing:antialiased;transition:background .2s,color .2s}
+a{text-decoration:none;color:inherit}
+.card{background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--r-xl);box-shadow:var(--sh-sm);transition:box-shadow .2s,transform .2s}
+.card-hover:hover{box-shadow:var(--sh-md);transform:translateY(-1px)}
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:var(--r-md);font-size:13px;font-weight:600;cursor:pointer;border:none;outline:none;transition:all .15s;white-space:nowrap}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--c-primary);color:#fff}.btn-primary:hover{background:var(--c-primary-dk)}
+.btn-secondary{background:var(--c-surface);color:var(--c-text);border:1.5px solid var(--c-border)}.btn-secondary:hover{border-color:var(--c-primary);color:var(--c-primary)}
+.btn-ghost{background:transparent;color:var(--c-muted)}.btn-ghost:hover{background:var(--c-border);color:var(--c-text)}
+.btn-danger{background:#fef2f2;color:var(--c-danger);border:1px solid #fecaca}.btn-danger:hover{background:var(--c-danger);color:#fff}
+.btn-sm{padding:5px 12px;font-size:12px;border-radius:var(--r-sm)}
+.btn-icon{padding:7px;border-radius:var(--r-sm)}
+.input{width:100%;padding:9px 13px;background:var(--c-surface);border:1.5px solid var(--c-border);border-radius:var(--r-md);font-size:14px;color:var(--c-text);outline:none;transition:border-color .15s}
+.input:focus{border-color:var(--c-primary);box-shadow:0 0 0 3px rgba(99,102,241,.12)}
+.input::placeholder{color:var(--c-subtle)}
+select.input{cursor:pointer}
+textarea.input{resize:vertical;min-height:80px}
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:600}
+.badge-level{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:#fff;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:700}
+.badge-p{background:rgba(99,102,241,.1);color:var(--c-primary)}
+.badge-s{background:rgba(34,197,94,.1);color:#16a34a}
+.badge-w{background:rgba(245,158,11,.1);color:#d97706}
+.xp-track{height:8px;background:var(--c-border);border-radius:99px;overflow:hidden}
+.xp-fill{height:100%;background:linear-gradient(90deg,#6366f1,#8b5cf6);border-radius:99px;transition:width 1s ease}
+.prog-track{height:6px;background:var(--c-border);border-radius:99px;overflow:hidden}
+.prog-fill{height:100%;border-radius:99px;transition:width .8s ease}
+.nav-link{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--r-md);font-size:13px;font-weight:500;color:var(--c-muted);cursor:pointer;transition:all .15s;text-decoration:none;border:none;background:transparent;width:100%;text-align:left;white-space:nowrap}
+.nav-link:hover,.nav-link.active{background:rgba(99,102,241,.1);color:var(--c-primary)}
+.nav-link svg{flex-shrink:0}
+.divider{height:1px;background:var(--c-border);margin:8px 0}
+.app-layout{display:flex;min-height:100vh}
+.sidebar{width:220px;flex-shrink:0;background:var(--c-surface);border-right:1px solid var(--c-border);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto}
+.main-area{flex:1;min-width:0;display:flex;flex-direction:column}
+.topbar{background:var(--c-surface);border-bottom:1px solid var(--c-border);padding:10px 20px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:50}
+.page-body{flex:1;overflow-y:auto;padding:20px}
+.page-section{display:none;animation:fadeUp .3s ease}
+.page-section.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+/* Heatmap - improved */
+.hm-wrap{display:flex;gap:3px;width:max-content}
+.hm-col{display:flex;flex-direction:column;gap:3px}
+.hm-cell{width:13px;height:13px;border-radius:3px;cursor:pointer;transition:transform .15s}
+.hm-cell:hover{transform:scale(1.6)}
+.hm-0{background:var(--c-border)}
+.hm-1{background:#e0e7ff}.hm-2{background:#a5b4fc}.hm-3{background:#6366f1}.hm-4{background:#3730a3}
+/* AI panel */
+#ai-panel{position:fixed;bottom:76px;right:16px;width:330px;height:450px;background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--r-2xl);box-shadow:var(--sh-lg);display:flex;flex-direction:column;z-index:400;transform:translateX(380px);opacity:0;pointer-events:none;transition:transform .3s cubic-bezier(.34,1.56,.64,1),opacity .25s ease}
+#ai-panel.open{transform:none;opacity:1;pointer-events:all}
+#ai-fab{position:fixed;bottom:16px;right:16px;z-index:401;width:48px;height:48px;background:linear-gradient(135deg,#6366f1,#8b5cf6);border-radius:99px;display:flex;align-items:center;justify-content:center;cursor:pointer;box-shadow:0 4px 20px rgba(99,102,241,.4);border:none;transition:transform .2s}
+#ai-fab:hover{transform:scale(1.1)}
+.chat-user{background:var(--c-primary);color:#fff;border-radius:14px 14px 4px 14px;padding:8px 12px;font-size:13px;max-width:78%;align-self:flex-end}
+.chat-ai{background:var(--c-border);color:var(--c-text);border-radius:14px 14px 14px 4px;padding:8px 12px;font-size:13px;max-width:84%;align-self:flex-start;line-height:1.4}
+/* Toasts */
+.toast-stack{position:fixed;top:16px;right:16px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:9px;padding:10px 14px;border-radius:var(--r-lg);box-shadow:var(--sh-lg);font-size:13px;font-weight:500;animation:tIn .3s ease;max-width:280px}
+@keyframes tIn{from{opacity:0;transform:translateX(14px)}to{opacity:1;transform:translateX(0)}}
+.t-s{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534}
+.t-e{background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+.t-i{background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8}
+.t-x{background:#eef2ff;border:1px solid #c7d2fe;color:#4338ca}
+/* XP float */
+@keyframes xpF{0%{opacity:0;transform:translateY(0) scale(.7)}20%{opacity:1;transform:translateY(-14px) scale(1.1)}80%{opacity:1;transform:translateY(-40px)}100%{opacity:0;transform:translateY(-56px)}}
+.xp-float{position:fixed;pointer-events:none;z-index:9999;font-weight:800;font-size:16px;color:#6366f1;animation:xpF 1.5s ease forwards}
+/* Level up */
+@keyframes luAnim{0%{opacity:0;transform:translateX(-50%) scale(.7)}20%{opacity:1;transform:translateX(-50%) scale(1.06)}85%{opacity:1;transform:translateX(-50%) scale(1)}100%{opacity:0;transform:translateX(-50%) scale(.95)}}
+#lvl-up-banner{position:fixed;top:20px;left:50%;transform:translateX(-50%);z-index:9998;background:linear-gradient(135deg,#4f46e5,#7c3aed);color:#fff;padding:14px 32px;border-radius:var(--r-xl);box-shadow:var(--sh-lg);text-align:center;display:none}
+#lvl-up-banner.show{display:block;animation:luAnim 2.5s ease forwards}
+/* Tour */
+#tour-bg{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:200;display:none}
+#tour-box{position:fixed;z-index:201;width:285px;background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--r-2xl);box-shadow:var(--sh-lg);padding:20px;display:none;animation:fadeUp .3s ease}
+.tdot{width:7px;height:7px;border-radius:99px;background:var(--c-border);display:inline-block;transition:background .2s}
+.tdot.on{background:var(--c-primary)}
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--c-border);border-radius:99px}
+</style>
+<div id="lvl-up-banner"></div>
+<div id="tour-bg"></div>
+<div id="tour-box">
+  <div id="tdots" style="display:flex;gap:5px;justify-content:center;margin-bottom:14px"></div>
+  <h3 id="t-title" style="font-size:15px;font-weight:700;color:var(--c-text);margin-bottom:6px;text-align:center"></h3>
+  <p id="t-text" style="font-size:13px;color:var(--c-muted);margin-bottom:16px;text-align:center;line-height:1.5"></p>
+  <div style="display:flex;gap:8px"><button id="t-prev" class="btn btn-secondary" style="flex:1">Назад</button><button id="t-next" class="btn btn-primary" style="flex:1">Далі</button></div>
+  <button onclick="skipTour()" style="display:block;margin:10px auto 0;font-size:12px;color:var(--c-subtle);background:none;border:none;cursor:pointer">Пропустити</button>
+</div>
+<div class="toast-stack" id="ts"></div>
+<script>
+// ── Toast ────────────────────────────────────────────────────────────────────
+const T={s(m){_t(m,'t-s')},e(m){_t(m,'t-e')},i(m){_t(m,'t-i')},xp(n){_t('+'+n+' XP!','t-x',2200)}};
+function _t(m,cls,d=2700){const w=document.getElementById('ts');const el=document.createElement('div');el.className='toast '+cls;el.innerHTML='<span>'+m+'</span>';w.appendChild(el);setTimeout(()=>{el.style.opacity='0';el.style.transform='translateX(14px)';el.style.transition='all .3s';setTimeout(()=>el.remove(),300);},d);}
+
+// ── XP float ─────────────────────────────────────────────────────────────────
+function xpFloat(n,x,y){const el=document.createElement('div');el.className='xp-float';el.textContent='+'+n+' XP';el.style.left=(x||window.innerWidth/2)+'px';el.style.top=(y||200)+'px';document.body.appendChild(el);setTimeout(()=>el.remove(),1600);}
+
+// ── Level up banner ───────────────────────────────────────────────────────────
+function showLvlUp(l){const b=document.getElementById('lvl-up-banner');b.innerHTML='<p style="font-size:11px;opacity:.7;text-transform:uppercase;letter-spacing:.06em">Рівень підвищено!</p><p style="font-size:22px;font-weight:800;margin-top:4px">Рівень '+l+'</p>';b.classList.remove('show');void b.offsetWidth;b.classList.add('show');}
+
+// ── Dark mode ─────────────────────────────────────────────────────────────────
+function toggleDark(){const d=document.documentElement.classList.toggle('dark');localStorage.setItem('darkMode',d);fetch('/api/user/darkmode',{method:'POST',headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},body:JSON.stringify({dark:d})});}
+
+// ── Load game state (XP, level) into any page ─────────────────────────────────
+async function loadGameState(){
+  try{
+    const r=await fetch('/api/gamification',{headers:{'ngrok-skip-browser-warning':'true'}});
+    const g=await r.json();
+    document.querySelectorAll('[data-xp-fill]').forEach(el=>el.style.width=g.xp_percent+'%');
+    document.querySelectorAll('[data-level]').forEach(el=>el.textContent='Рів. '+g.level);
+    document.querySelectorAll('[data-xp-cur]').forEach(el=>el.textContent=g.current_xp+' XP');
+    document.querySelectorAll('[data-xp-next]').forEach(el=>el.textContent=g.xp_to_next+' XP');
+    return g;
+  }catch(e){return {};}
+}
+
+// ── Sections ──────────────────────────────────────────────────────────────────
+function showSection(name,all){
+  all.forEach(s=>{
+    const e=document.getElementById('section-'+s),n=document.getElementById('nav-'+s);
+    if(e)e.classList.remove('active');
+    if(n)n.classList.remove('active');
+  });
+  const e=document.getElementById('section-'+name),n=document.getElementById('nav-'+name);
+  if(e)e.classList.add('active');if(n)n.classList.add('active');
+}
+
+// ── AI Chat ───────────────────────────────────────────────────────────────────
+let _aiOpen=false;
+function toggleAI(){_aiOpen=!_aiOpen;document.getElementById('ai-panel')?.classList.toggle('open',_aiOpen);if(_aiOpen)loadChatHistory();}
+async function loadChatHistory(){
+  const box=document.getElementById('chat-box');if(!box)return;
+  try{const r=await fetch('/api/assistant/history',{headers:{'ngrok-skip-browser-warning':'true'}});
+  const h=await r.json();
+  if(!h.length){box.innerHTML='<p style="font-size:12px;color:var(--c-muted);text-align:center;padding:16px">Привіт! Запитай мене про матеріали 🦊</p>';return;}
+  box.innerHTML=h.map(m=>'<div class="chat-user">'+m.message+'</div><div class="chat-ai">'+m.response+'</div>').join('');
+  box.scrollTop=box.scrollHeight;}catch(e){}
+}
+async function sendChat(){
+  const inp=document.getElementById('chat-inp');const msg=inp?.value.trim();if(!msg)return;inp.value='';
+  const box=document.getElementById('chat-box');
+  box.innerHTML+='<div class="chat-user">'+msg+'</div><div class="chat-ai" id="typing" style="opacity:.5">...</div>';
+  box.scrollTop=box.scrollHeight;
+  try{const r=await fetch('/api/assistant/chat',{method:'POST',headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},body:JSON.stringify({message:msg})});
+  const d=await r.json();document.getElementById('typing')?.remove();
+  box.innerHTML+='<div class="chat-ai">'+d.response+'</div>';box.scrollTop=box.scrollHeight;}catch(e){}
+}
+
+// ── Tour ──────────────────────────────────────────────────────────────────────
+let _ts=0,_td=[];
+function initTour(steps){_td=steps;document.getElementById('tour-bg').style.display='block';document.getElementById('tour-box').style.display='block';_renderTour();}
+function _renderTour(){
+  const s=_td[_ts];
+  document.getElementById('t-title').textContent=s.title;
+  document.getElementById('t-text').textContent=s.text;
+  document.getElementById('t-prev').style.visibility=_ts===0?'hidden':'visible';
+  document.getElementById('t-next').textContent=_ts===_td.length-1?'Почати!':'Далі';
+  document.getElementById('tdots').innerHTML=_td.map((_,i)=>'<span class="tdot'+(i===_ts?' on':'')+'"></span>').join('');
+  const box=document.getElementById('tour-box');box.style.top='50%';box.style.left='50%';box.style.transform='translate(-50%,-50%)';
+}
+function tourNext(){if(_ts<_td.length-1){_ts++;_renderTour();}else{skipTour();}}
+function tourPrev(){if(_ts>0){_ts--;_renderTour();}}
+async function skipTour(){
+  document.getElementById('tour-bg').style.display='none';document.getElementById('tour-box').style.display='none';
+  try{await fetch('/api/onboarding/complete',{method:'POST',headers:{'ngrok-skip-browser-warning':'true'}});}catch(e){}
+}
+document.getElementById('t-next')?.addEventListener('click',tourNext);
+document.getElementById('t-prev')?.addEventListener('click',tourPrev);
+
+// ── Sidebar template ──────────────────────────────────────────────────────────
+function renderSidebar(token, activePage){
+  const links=[
+    {href:'/dashboard?token='+token,label:'Огляд',icon:'M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6',id:'dash'},
+    {href:'/groups?token='+token,label:'Групи',icon:'M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z',id:'groups'},
+    {href:'/my-flashcards?token='+token,label:'Мої картки',icon:'M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10',id:'fc'},
+    {href:'/analytics?token='+token,label:'Аналітика',icon:'M16 8v8m-4-5v5m-4-2v2M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z',id:'analytics'},
+  ];
+  const sb=document.getElementById('app-sidebar');if(!sb)return;
+  sb.innerHTML=`
+  <div style="padding:16px;border-bottom:1px solid var(--c-border)">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:32px;height:32px;border-radius:10px;background:linear-gradient(135deg,#6366f1,#8b5cf6);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+      </div>
+      <span style="font-size:14px;font-weight:700;color:var(--c-text)">Smart Study</span>
+    </div>
+  </div>
+  <div style="padding:12px 14px;border-bottom:1px solid var(--c-border)">
+    <div style="font-size:11px;color:var(--c-subtle);text-transform:uppercase;letter-spacing:.06em;margin-bottom:6px">Рівень</div>
+    <div class="badge-level" data-level>Рів. —</div>
+    <div class="xp-track" style="margin-top:8px"><div class="xp-fill" data-xp-fill style="width:0%"></div></div>
+    <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--c-subtle);margin-top:4px">
+      <span data-xp-cur>0 XP</span><span data-xp-next>— XP</span>
+    </div>
+  </div>
+  <nav style="padding:8px;flex:1;display:flex;flex-direction:column;gap:2px">
+    ${links.map(l=>`<a href="${l.href}" class="nav-link${activePage===l.id?' active':''}"><svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="${l.icon}"/></svg>${l.label}</a>`).join('')}
+  </nav>
+  <div style="padding:12px 14px;border-top:1px solid var(--c-border);display:flex;align-items:center;justify-content:space-between">
+    <div style="display:flex;align-items:center;gap:6px">
+      <svg width="16" height="16" viewBox="0 0 20 20" fill="#f97316"><path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.214.33-.403.713-.57 1.116-.334.804-.614 1.768-.84 2.734a31.365 31.365 0 00-.613 3.58 2.64 2.64 0 01-.945-1.067c-.328-.68-.398-1.534-.398-2.654A1 1 0 005.05 6.05 6.981 6.981 0 003 11a7 7 0 1011.95-4.95c-.592-.591-.98-.985-1.348-1.467-.363-.476-.724-1.063-1.207-2.03zM12.12 15.12A3 3 0 017 13s.879.5 2.5.5c0-1 .5-4 1.25-4.5.5 1 .786 1.293 1.371 1.879A2.99 2.99 0 0113 13a2.99 2.99 0 01-.879 2.121z" clip-rule="evenodd"/></svg>
+      <span style="font-size:13px;font-weight:700;color:#f97316" id="sb-streak">0</span>
+      <span style="font-size:12px;color:var(--c-muted)">днів</span>
+    </div>
+    <button onclick="toggleDark()" class="btn btn-ghost btn-icon"><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg></button>
+  </div>`;
+  loadGameState();
+}
+</script>
+
+<style>
+.sidebar-item{padding:8px 12px;border-radius:var(--r-md);cursor:pointer;font-size:13px;font-weight:500;color:var(--c-muted);display:flex;align-items:center;justify-content:space-between;transition:all .15s;border:none;background:none;width:100%;text-align:left}
+.sidebar-item:hover,.sidebar-item.active{background:rgba(99,102,241,.1);color:var(--c-primary)}
+.fc-card{display:flex;flex-direction:column;gap:6px;padding:14px;cursor:pointer}
+.fc-card:hover .fc-actions{opacity:1}
+.fc-actions{opacity:0;transition:opacity .2s;display:flex;gap:4px}
+.card-flip{transition:transform .55s;transform-style:preserve-3d;position:relative}
+.card-flip.flipped{transform:rotateY(180deg)}
+.card-face{backface-visibility:hidden;-webkit-backface-visibility:hidden}
+.card-back-face{transform:rotateY(180deg)}
+@keyframes slideUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+.fc-card{animation:slideUp .25s ease}
+</style>
+</head>
+<body>
+
+<div id="ai-panel" style="flex-direction:column">
+  <div style="padding:12px 14px;border-bottom:1px solid var(--c-border);display:flex;align-items:center;justify-content:space-between"><span style="font-size:13px;font-weight:600;color:var(--c-text)">Lumio AI</span><button onclick="toggleAI()" class="btn btn-ghost btn-icon"><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg></button></div>
+  <div id="chat-box" style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px"></div>
+  <div style="padding:10px;border-top:1px solid var(--c-border)"><div style="display:flex;gap:8px"><input id="chat-inp" class="input" style="flex:1;padding:8px 12px;font-size:13px" placeholder="Запитай..." onkeydown="if(event.key==='Enter')sendChat()"><button onclick="sendChat()" class="btn btn-primary btn-icon"><svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg></button></div></div>
+</div>
+<button id="ai-fab" onclick="toggleAI()"><svg width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg></button>
+
+<!-- Create card modal -->
+<div id="fc-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:300;align-items:center;justify-content:center">
+  <div class="card" style="width:360px;padding:22px;margin:16px">
+    <h3 id="fc-modal-title" style="font-size:15px;font-weight:700;color:var(--c-text);margin-bottom:14px">Нова картка</h3>
+    <input type="hidden" id="fc-edit-id">
+    <div style="display:flex;flex-direction:column;gap:10px;margin-bottom:14px">
+      <div><label style="font-size:12px;color:var(--c-muted);display:block;margin-bottom:4px">Питання / Термін</label><textarea id="fc-front" class="input" rows="2" placeholder="Що таке..."></textarea></div>
+      <div><label style="font-size:12px;color:var(--c-muted);display:block;margin-bottom:4px">Відповідь / Визначення</label><textarea id="fc-back" class="input" rows="3" placeholder="Це..."></textarea></div>
+      <div><label style="font-size:12px;color:var(--c-muted);display:block;margin-bottom:4px">Колекція</label>
+        <select id="fc-coll" class="input">
+          <option value="">— Без колекції —</option>
+          {% for cd in coll_data %}<option value="{{ cd.collection.id }}">{{ cd.collection.title }}</option>{% endfor %}
+        </select>
+      </div>
+    </div>
+    <div style="display:flex;gap:8px"><button onclick="document.getElementById('fc-modal').style.display='none'" class="btn btn-secondary" style="flex:1">Скасувати</button><button onclick="saveCard()" class="btn btn-primary" style="flex:1">Зберегти</button></div>
+  </div>
+</div>
+
+<!-- Create collection modal -->
+<div id="coll-modal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.4);z-index:300;align-items:center;justify-content:center">
+  <div class="card" style="width:320px;padding:22px;margin:16px">
+    <h3 style="font-size:15px;font-weight:700;color:var(--c-text);margin-bottom:14px">Нова колекція</h3>
+    <input id="coll-title" class="input" placeholder="Назва колекції..." style="margin-bottom:10px">
+    <textarea id="coll-desc" class="input" rows="2" placeholder="Опис (необов'язково)" style="margin-bottom:14px"></textarea>
+    <div style="display:flex;gap:8px"><button onclick="document.getElementById('coll-modal').style.display='none'" class="btn btn-secondary" style="flex:1">Скасувати</button><button onclick="createColl()" class="btn btn-primary" style="flex:1">Створити</button></div>
+  </div>
+</div>
+
+<!-- Study mode overlay -->
+<div id="study-overlay" style="display:none;position:fixed;inset:0;background:#0a0f1e;z-index:500;flex-direction:column;align-items:center;justify-content:center">
+  <div style="width:100%;max-width:480px;padding:20px">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:20px">
+      <span style="font-size:13px;color:rgba(255,255,255,.5)" id="study-counter">1/0</span>
+      <button onclick="exitStudy()" style="background:none;border:none;color:rgba(255,255,255,.5);cursor:pointer;font-size:13px">Вийти</button>
+    </div>
+    <div style="position:relative;height:220px;cursor:pointer;perspective:1000px" onclick="flipStudyCard()">
+      <div class="card-flip" id="study-card-inner" style="width:100%;height:100%">
+        <div class="card-face" style="position:absolute;inset:0;background:white;border-radius:var(--r-2xl);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px">
+          <div style="font-size:11px;color:#6366f1;text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px">Питання</div>
+          <div style="font-size:17px;font-weight:600;color:#111827;text-align:center;line-height:1.4" id="study-front"></div>
+        </div>
+        <div class="card-face card-back-face" style="position:absolute;inset:0;background:linear-gradient(135deg,#4f46e5,#7c3aed);border-radius:var(--r-2xl);display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px">
+          <div style="font-size:11px;color:rgba(255,255,255,.6);text-transform:uppercase;letter-spacing:.1em;margin-bottom:12px">Відповідь</div>
+          <div style="font-size:15px;color:white;text-align:center;line-height:1.5" id="study-back"></div>
+        </div>
+      </div>
+    </div>
+    <p style="text-align:center;font-size:12px;color:rgba(255,255,255,.4);margin:12px 0 20px">Натисни на картку щоб перевернути</p>
+    <div style="display:flex;gap:8px"><button onclick="studyPrev()" class="btn" style="flex:1;background:rgba(255,255,255,.1);color:white">← Назад</button><button onclick="studyNext()" class="btn btn-primary" style="flex:1">Далі →</button></div>
+  </div>
+</div>
+
+<div class="app-layout">
+  <aside class="sidebar" id="app-sidebar"></aside>
+
+  <!-- Inner layout: collections sidebar + cards area -->
+  <div class="main-area">
+    <div class="topbar">
+      <span style="font-size:16px;font-weight:700;color:var(--c-text)">Моя бібліотека</span>
+      <span class="badge badge-p" style="margin-left:6px">{{ total }}</span>
+      <div style="display:flex;gap:8px;margin-left:auto">
+        <input class="input" placeholder="Пошук..." style="width:180px;padding:7px 12px;font-size:13px" oninput="filterCards(this.value)">
+        <button onclick="startStudy()" class="btn btn-secondary btn-sm">Вивчати</button>
+        <button onclick="openNewCard()" class="btn btn-primary btn-sm">+ Картка</button>
+      </div>
+    </div>
+
+    <div style="display:flex;flex:1;overflow:hidden">
+      <!-- Collections sidebar -->
+      <div style="width:200px;flex-shrink:0;border-right:1px solid var(--c-border);padding:12px 8px;overflow-y:auto;background:var(--c-surface)">
+        <button onclick="filterByColl(null)" id="coll-all" class="sidebar-item active" style="margin-bottom:2px">
+          <span>Всі картки</span><span style="font-size:11px;color:var(--c-subtle)">{{ total }}</span>
+        </button>
+        {% if uncollected %}
+        <button onclick="filterByColl('none')" id="coll-none" class="sidebar-item" style="margin-bottom:2px">
+          <span>Без колекції</span><span style="font-size:11px;color:var(--c-subtle)">{{ uncollected|length }}</span>
+        </button>
+        {% endif %}
+        <div style="height:1px;background:var(--c-border);margin:8px 4px"></div>
+        <div style="font-size:10px;font-weight:600;color:var(--c-subtle);text-transform:uppercase;letter-spacing:.06em;padding:0 12px;margin-bottom:4px">Колекції</div>
+        {% for cd in coll_data %}
+        <button onclick="filterByColl({{ cd.collection.id }})" id="coll-{{ cd.collection.id }}" class="sidebar-item" style="margin-bottom:2px">
+          <span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ cd.collection.title[:22] }}</span>
+          <span style="font-size:11px;color:var(--c-subtle);flex-shrink:0">{{ cd.count }}</span>
+        </button>
+        {% endfor %}
+        <div style="height:1px;background:var(--c-border);margin:8px 4px"></div>
+        <button onclick="document.getElementById('coll-modal').style.display='flex'" class="sidebar-item" style="color:var(--c-primary)">
+          + Нова колекція
+        </button>
+      </div>
+
+      <!-- Cards grid -->
+      <div style="flex:1;overflow-y:auto;padding:16px">
+        {% if not total %}
+        <div class="card" style="padding:60px 20px;text-align:center">
+          <div style="font-size:32px;margin-bottom:12px">📭</div>
+          <p style="font-size:15px;font-weight:600;color:var(--c-text);margin-bottom:6px">Бібліотека порожня</p>
+          <p style="font-size:13px;color:var(--c-muted);margin-bottom:16px">Створи першу картку або додай згенеровані</p>
+          <button onclick="openNewCard()" class="btn btn-primary">Створити картку</button>
+        </div>
+        {% else %}
+        <div id="cards-grid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:10px">
+          {% for cd in coll_data %}{% for fc in cd.cards %}
+          <div class="card fc-card" data-id="{{ fc.id }}" data-coll="{{ fc.collection_id or 'none' }}" data-front="{{ fc.front_text|e }}" data-back="{{ fc.back_text|e }}">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+              <p style="font-size:13px;font-weight:500;color:var(--c-text);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ fc.front_text }}</p>
+              <div class="fc-actions flex-shrink-0">
+                <button onclick="editCard({{ fc.id }},this)" class="btn btn-ghost btn-icon"><svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>
+                <button onclick="deleteCard({{ fc.id }},this)" class="btn btn-danger btn-icon"><svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+              </div>
+            </div>
+            <p style="font-size:12px;color:var(--c-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ fc.back_text }}</p>
+            <div style="font-size:11px;color:var(--c-subtle);padding-top:4px;border-top:1px solid var(--c-border)">📚 {{ cd.collection.title }}</div>
+          </div>
+          {% endfor %}{% endfor %}
+          {% for fc in uncollected %}
+          <div class="card fc-card" data-id="{{ fc.id }}" data-coll="none" data-front="{{ fc.front_text|e }}" data-back="{{ fc.back_text|e }}">
+            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px">
+              <p style="font-size:13px;font-weight:500;color:var(--c-text);line-height:1.35;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ fc.front_text }}</p>
+              <div class="fc-actions flex-shrink-0">
+                <button onclick="editCard({{ fc.id }},this)" class="btn btn-ghost btn-icon"><svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>
+                <button onclick="deleteCard({{ fc.id }},this)" class="btn btn-danger btn-icon"><svg width="12" height="12" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg></button>
+              </div>
+            </div>
+            <p style="font-size:12px;color:var(--c-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{ fc.back_text }}</p>
+            <div style="font-size:11px;color:var(--c-subtle);padding-top:4px;border-top:1px solid var(--c-border)">📌 Без колекції</div>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const TOKEN = "{{ token }}";
+const COLLS = [{% for cd in coll_data %}{id:{{ cd.collection.id }},title:{{ cd.collection.title|tojson }}},{% endfor %}];
+renderSidebar(TOKEN, 'fc');
+let _activeColl=null, studyCards=[], studyIdx=0;
+
+function filterByColl(id){
+  _activeColl=id;
+  document.querySelectorAll('.sidebar-item').forEach(b=>b.classList.remove('active'));
+  const key=id===null?'coll-all':id==='none'?'coll-none':'coll-'+id;
+  document.getElementById(key)?.classList.add('active');
+  document.querySelectorAll('.fc-card').forEach(c=>{
+    if(id===null) c.style.display='';
+    else if(id==='none') c.style.display=c.dataset.coll==='none'?'':'none';
+    else c.style.display=c.dataset.coll==String(id)?'':'none';
+  });
+}
+function filterCards(v){
+  document.querySelectorAll('.fc-card').forEach(c=>{
+    const match=(c.dataset.front+c.dataset.back).toLowerCase().includes(v.toLowerCase());
+    c.style.display=match?'':'none';
+  });
+}
+
+function openNewCard(){
+  document.getElementById('fc-modal-title').textContent='Нова картка';
+  document.getElementById('fc-edit-id').value='';
+  document.getElementById('fc-front').value='';
+  document.getElementById('fc-back').value='';
+  document.getElementById('fc-coll').value='';
+  document.getElementById('fc-modal').style.display='flex';
+}
+function editCard(id,btn){
+  const card=btn.closest('.fc-card');
+  document.getElementById('fc-modal-title').textContent='Редагувати картку';
+  document.getElementById('fc-edit-id').value=id;
+  document.getElementById('fc-front').value=card.dataset.front;
+  document.getElementById('fc-back').value=card.dataset.back;
+  document.getElementById('fc-coll').value=card.dataset.coll==='none'?'':card.dataset.coll;
+  document.getElementById('fc-modal').style.display='flex';
+}
+async function saveCard(){
+  const id=document.getElementById('fc-edit-id').value;
+  const front=document.getElementById('fc-front').value.trim();
+  const back=document.getElementById('fc-back').value.trim();
+  const coll=document.getElementById('fc-coll').value;
+  if(!front||!back){T.e('Заповни обидва поля');return;}
+  if(id){
+    await fetch('/api/my-flashcards/'+id,{method:'PUT',headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},body:JSON.stringify({front,back,collection_id:coll||null})});
+    T.s('Оновлено');
+  }else{
+    await fetch('/api/my-flashcards',{method:'POST',headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},body:JSON.stringify({front,back,collection_id:coll||null})});
+    T.s('Додано');
+  }
+  document.getElementById('fc-modal').style.display='none';
+  setTimeout(()=>location.reload(),600);
+}
+async function deleteCard(id,btn){
+  if(!confirm('Видалити картку?'))return;
+  await fetch('/api/my-flashcards/'+id,{method:'DELETE',headers:{'ngrok-skip-browser-warning':'true'}});
+  btn.closest('.fc-card').remove();T.s('Видалено');
+}
+async function createColl(){
+  const t=document.getElementById('coll-title').value.trim();
+  if(!t){T.e('Введи назву');return;}
+  const r=await fetch('/api/collections',{method:'POST',headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},body:JSON.stringify({title:t,description:document.getElementById('coll-desc').value})});
+  if((await r.json()).ok){T.s('Колекцію створено');setTimeout(()=>location.reload(),600);}
+}
+
+// Study mode
+function startStudy(){
+  studyCards=[...document.querySelectorAll('.fc-card')].filter(c=>c.style.display!=='none').map(c=>({front:c.dataset.front,back:c.dataset.back}));
+  if(!studyCards.length){T.i('Немає карток для вивчення');return;}
+  studyIdx=0;document.getElementById('study-overlay').style.display='flex';renderStudy();
+}
+function renderStudy(){
+  const c=studyCards[studyIdx];
+  document.getElementById('study-front').textContent=c.front;
+  document.getElementById('study-back').textContent=c.back;
+  document.getElementById('study-counter').textContent=(studyIdx+1)+'/'+studyCards.length;
+  document.getElementById('study-card-inner').classList.remove('flipped');
+}
+function flipStudyCard(){document.getElementById('study-card-inner').classList.toggle('flipped');}
+function studyNext(){studyIdx=(studyIdx+1)%studyCards.length;renderStudy();}
+function studyPrev(){studyIdx=(studyIdx-1+studyCards.length)%studyCards.length;renderStudy();}
+function exitStudy(){document.getElementById('study-overlay').style.display='none';}
+</script>
+</body></html>

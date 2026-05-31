@@ -1,0 +1,1417 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Smart Study</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>if(localStorage.getItem('darkMode')==='true')document.documentElement.classList.add('dark');</script>
+<!DOCTYPE html>
+<html lang="uk" class="{% if dark_mode %}dark{% endif %}">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{% block title %}Smart Study{% endblock %}</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<script>
+  // Prevent dark mode flash
+  if(localStorage.getItem('darkMode')==='true' || document.documentElement.classList.contains('dark'))
+    document.documentElement.classList.add('dark');
+</script>
+<style>
+/* ── Design tokens ── */
+:root{
+  --c-primary:#6366f1;--c-primary-dk:#4f46e5;--c-accent:#8b5cf6;
+  --c-success:#22c55e;--c-warn:#f59e0b;--c-danger:#ef4444;
+  --c-bg:#f8fafc;--c-surface:#fff;--c-border:#e2e8f0;
+  --c-text:#111827;--c-muted:#6b7280;--c-subtle:#9ca3af;
+  --r-sm:8px;--r-md:12px;--r-lg:16px;--r-xl:20px;--r-2xl:24px;
+  --sh-sm:0 1px 3px rgba(0,0,0,.08);
+  --sh-md:0 4px 12px rgba(0,0,0,.1);
+  --sh-lg:0 8px 24px rgba(0,0,0,.12);
+  --sh-glow:0 0 0 3px rgba(99,102,241,.25);
+  --font:'system-ui',-apple-system,sans-serif;
+}
+.dark{
+  --c-bg:#0a0f1e;--c-surface:#111827;--c-border:#374151;
+  --c-text:#f1f5f9;--c-muted:#94a3b8;--c-subtle:#64748b;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--c-bg);color:var(--c-text);
+  -webkit-font-smoothing:antialiased;transition:background .2s,color .2s}
+/* ── Card ── */
+.card{background:var(--c-surface);border:1px solid var(--c-border);
+  border-radius:var(--r-xl);box-shadow:var(--sh-sm);transition:box-shadow .2s,transform .2s}
+.card:hover{box-shadow:var(--sh-md)}
+.card-lift:hover{transform:translateY(-2px);box-shadow:var(--sh-lg)}
+/* ── Calendar heatmap ── */
+.cal-cell{border-radius:6px;cursor:pointer;position:relative;padding-bottom:100%;
+  transition:transform .15s,box-shadow .15s}
+.cal-cell:hover{transform:scale(1.08);box-shadow:0 4px 12px rgba(99,102,241,.3);z-index:5}
+.cal-c0{background:var(--c-border)}
+.cal-c1{background:#c7d2fe}.cal-c2{background:#818cf8}
+.cal-c3{background:#6366f1;box-shadow:0 2px 8px rgba(99,102,241,.3)}
+.cal-c4{background:#312e81;box-shadow:0 2px 8px rgba(49,46,129,.4)}
+.cal-today{outline:2px solid var(--c-primary);outline-offset:2px}
+.cal-future{background:transparent!important;box-shadow:none!important;cursor:default;opacity:.3}
+.cal-empty{background:transparent!important;pointer-events:none}
+.cal-num{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);
+  font-size:10px;font-weight:600;color:inherit;pointer-events:none;line-height:1}
+/* tooltip */
+#cal-tip{position:fixed;z-index:9999;background:#1e293b;color:#f1f5f9;
+  font-size:11px;padding:7px 11px;border-radius:9px;pointer-events:none;
+  display:none;white-space:nowrap;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+/* Lumio mini animation in calendar */
+@keyframes calLumioIdle{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+.cal-lumio-anim{animation:calLumioIdle 2.5s ease-in-out infinite}
+@keyframes calModalIn{from{opacity:0;transform:scale(.92) translateY(12px)}to{opacity:1;transform:scale(1) translateY(0)}}
+/* Mini bar chart */
+.cal-bar{border-radius:3px 3px 0 0;background:var(--c-primary);transition:height .4s ease,opacity .2s;min-width:8px;cursor:pointer}
+.cal-bar:hover{opacity:.75}
+.cal-bar-0{background:var(--c-border)}
+/* ── Buttons ── */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 16px;border-radius:var(--r-md);
+  font-size:13px;font-weight:600;cursor:pointer;border:none;transition:all .15s;outline:none}
+.btn:active{transform:scale(.97)}
+.btn-primary{background:var(--c-primary);color:white}
+.btn-primary:hover{background:var(--c-primary-dk);box-shadow:var(--sh-glow)}
+.btn-secondary{background:var(--c-surface);color:var(--c-text);border:1.5px solid var(--c-border)}
+.btn-secondary:hover{border-color:var(--c-primary);color:var(--c-primary)}
+.btn-ghost{background:transparent;color:var(--c-muted)}
+.btn-ghost:hover{background:var(--c-border);color:var(--c-text)}
+.btn-danger{background:#fef2f2;color:var(--c-danger);border:1px solid #fecaca}
+.btn-danger:hover{background:var(--c-danger);color:white}
+.btn-sm{padding:5px 12px;font-size:12px;border-radius:var(--r-sm)}
+.btn-lg{padding:12px 24px;font-size:15px;border-radius:var(--r-lg)}
+.btn-icon{padding:8px;border-radius:var(--r-sm)}
+/* ── Input ── */
+.input{width:100%;padding:10px 14px;background:var(--c-surface);border:1.5px solid var(--c-border);
+  border-radius:var(--r-md);font-size:14px;color:var(--c-text);outline:none;transition:border-color .15s}
+.input:focus{border-color:var(--c-primary);box-shadow:var(--sh-glow)}
+.input::placeholder{color:var(--c-subtle)}
+textarea.input{resize:vertical;min-height:80px}
+select.input{cursor:pointer}
+/* ── XP bar ── */
+.xp-track{height:8px;background:var(--c-border);border-radius:99px;overflow:hidden}
+.xp-fill{height:100%;background:linear-gradient(90deg,var(--c-primary),var(--c-accent));
+  border-radius:99px;transition:width 1s ease;position:relative;overflow:hidden}
+.xp-fill::after{content:'';position:absolute;top:0;left:-100%;width:60%;height:100%;
+  background:rgba(255,255,255,.3);transform:skewX(-20deg);animation:xp-shine 2s infinite}
+@keyframes xp-shine{to{left:140%}}
+/* ── Progress bar ── */
+.prog-track{height:6px;background:var(--c-border);border-radius:99px;overflow:hidden}
+.prog-fill{height:100%;border-radius:99px;transition:width .8s ease}
+/* ── Nav ── */
+.nav-link{display:flex;align-items:center;gap:10px;padding:9px 12px;border-radius:var(--r-md);
+  font-size:13px;font-weight:500;color:var(--c-muted);cursor:pointer;transition:all .15s;
+  text-decoration:none;white-space:nowrap}
+.nav-link:hover{background:rgba(99,102,241,.08);color:var(--c-primary)}
+.nav-link.active{background:rgba(99,102,241,.12);color:var(--c-primary)}
+.nav-link svg{flex-shrink:0;opacity:.8}
+/* ── Badge ── */
+.badge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;
+  border-radius:99px;font-size:11px;font-weight:600;letter-spacing:.02em}
+.badge-primary{background:rgba(99,102,241,.12);color:var(--c-primary)}
+.badge-success{background:rgba(34,197,94,.12);color:#16a34a}
+.badge-warn{background:rgba(245,158,11,.12);color:#d97706}
+.badge-danger{background:rgba(239,68,68,.12);color:#dc2626}
+.badge-level{background:linear-gradient(135deg,#6366f1,#8b5cf6);color:white;
+  padding:4px 10px;border-radius:99px;font-size:12px;font-weight:700}
+/* ── Tab ── */
+.tab-bar{display:flex;gap:2px;background:var(--c-border);padding:3px;border-radius:var(--r-md)}
+.tab-btn{flex:1;padding:7px 12px;border-radius:var(--r-sm);font-size:13px;font-weight:500;
+  cursor:pointer;border:none;background:transparent;color:var(--c-muted);transition:all .15s}
+.tab-btn.active{background:var(--c-surface);color:var(--c-text);box-shadow:var(--sh-sm)}
+/* ── Section fade ── */
+.page-section{display:none;animation:fadeUp .3s ease}
+.page-section.active{display:block}
+@keyframes fadeUp{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+/* ── Toast ── */
+.toast-wrap{position:fixed;top:16px;right:16px;z-index:9000;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{pointer-events:auto;display:flex;align-items:center;gap:10px;padding:12px 16px;
+  border-radius:var(--r-lg);box-shadow:var(--sh-lg);font-size:13px;font-weight:500;
+  animation:toastIn .3s ease;max-width:320px}
+@keyframes toastIn{from{opacity:0;transform:translateX(20px)}to{opacity:1;transform:translateX(0)}}
+.toast-success{background:#f0fdf4;border:1px solid #bbf7d0;color:#166534}
+.toast-error  {background:#fef2f2;border:1px solid #fecaca;color:#991b1b}
+.toast-info   {background:#eff6ff;border:1px solid #bfdbfe;color:#1d4ed8}
+.toast-xp     {background:#eef2ff;border:1px solid #c7d2fe;color:#4338ca}
+/* ── Avatar ── */
+.avatar{border-radius:99px;display:flex;align-items:center;justify-content:center;
+  font-weight:700;color:white;flex-shrink:0}
+.avatar-sm{width:32px;height:32px;font-size:13px}
+.avatar-md{width:40px;height:40px;font-size:16px}
+.avatar-lg{width:56px;height:56px;font-size:22px}
+.avatar-t1{background:linear-gradient(135deg,#6366f1,#8b5cf6)}
+.avatar-t2{background:linear-gradient(135deg,#0ea5e9,#6366f1)}
+.avatar-t3{background:linear-gradient(135deg,#f59e0b,#ef4444)}
+.avatar-t4{background:linear-gradient(135deg,#22c55e,#0ea5e9)}
+.avatar-t5{background:linear-gradient(135deg,#f97316,#ec4899)}
+/* ── Heatmap ── */
+.hm-cell{width:11px;height:11px;border-radius:2px;cursor:pointer;transition:transform .1s}
+.hm-cell:hover{transform:scale(1.5)}
+.hm-0{background:var(--c-border)}
+.hm-1{background:#c7d2fe}.hm-2{background:#818cf8}.hm-3{background:#6366f1}.hm-4{background:#4338ca}
+/* ── Tooltip ── */
+#tooltip{position:fixed;z-index:9999;background:var(--c-text);color:var(--c-bg);
+  font-size:11px;padding:5px 9px;border-radius:6px;pointer-events:none;display:none;white-space:nowrap}
+/* ── Scrollbar ── */
+::-webkit-scrollbar{width:5px;height:5px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:var(--c-border);border-radius:99px}
+/* ── AI Chat overlay ── */
+#ai-panel{position:fixed;bottom:80px;right:16px;width:340px;height:460px;
+  background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--r-2xl);
+  box-shadow:var(--sh-lg);display:flex;flex-direction:column;z-index:8000;
+  transform:translateX(400px) scale(.95);opacity:0;pointer-events:none;
+  transition:transform .3s cubic-bezier(.34,1.56,.64,1),opacity .25s ease}
+#ai-panel.open{transform:translateX(0) scale(1);opacity:1;pointer-events:all}
+#ai-fab{position:fixed;bottom:16px;right:16px;z-index:8001;width:50px;height:50px;
+  background:linear-gradient(135deg,var(--c-primary),var(--c-accent));
+  border-radius:99px;display:flex;align-items:center;justify-content:center;
+  cursor:pointer;box-shadow:0 4px 20px rgba(99,102,241,.4);
+  transition:transform .2s,box-shadow .2s;border:none}
+#ai-fab:hover{transform:scale(1.1);box-shadow:0 6px 24px rgba(99,102,241,.5)}
+.chat-msg-user{background:var(--c-primary);color:white;border-radius:16px 16px 4px 16px;
+  padding:9px 13px;font-size:13px;max-width:80%;align-self:flex-end}
+.chat-msg-ai  {background:var(--c-border);color:var(--c-text);border-radius:16px 16px 16px 4px;
+  padding:9px 13px;font-size:13px;max-width:88%;align-self:flex-start}
+/* ── Tour ── */
+#tour-overlay{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:7000;display:none}
+#tour-card{position:fixed;z-index:7001;width:300px;background:var(--c-surface);
+  border:1px solid var(--c-border);border-radius:var(--r-2xl);box-shadow:var(--sh-lg);
+  padding:20px;display:none;animation:fadeUp .3s ease}
+.tour-dot{width:7px;height:7px;border-radius:99px;background:var(--c-border);transition:background .2s}
+.tour-dot.active{background:var(--c-primary)}
+/* ── Lumio bubble ── */
+.lumio-bubble{position:absolute;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);
+  background:var(--c-surface);border:1.5px solid var(--c-border);border-radius:var(--r-lg);
+  padding:8px 14px;font-size:12px;font-weight:500;color:var(--c-text);
+  white-space:nowrap;box-shadow:var(--sh-md);animation:fadeUp .25s ease;z-index:10}
+.lumio-bubble::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);
+  border:6px solid transparent;border-top-color:var(--c-border)}
+/* ── Misc ── */
+.divider{height:1px;background:var(--c-border);margin:4px 0}
+.tag{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;
+  font-size:11px;font-weight:600;background:rgba(99,102,241,.1);color:var(--c-primary)}
+.skeleton{background:linear-gradient(90deg,var(--c-border) 25%,rgba(255,255,255,.1) 50%,var(--c-border) 75%);
+  background-size:400% 100%;animation:skeleton 1.5s ease infinite;border-radius:var(--r-sm)}
+@keyframes skeleton{0%{background-position:100% 50%}100%{background-position:0 50%}}
+.highlight{border:2px solid var(--c-primary);box-shadow:var(--sh-glow)}
+</style>
+
+<!-- Shared JS utilities -->
+<script>
+// Toast system
+const Toast = {
+  _wrap: null,
+  _init(){ if(!this._wrap){ this._wrap=document.createElement('div'); this._wrap.className='toast-wrap'; document.body.appendChild(this._wrap); } },
+  show(msg, type='info', duration=3000){
+    this._init();
+    const t=document.createElement('div');
+    const icons={success:'<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/>',
+      error:'<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"/>',
+      info:'<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>',
+      xp:'<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/>',
+    };
+    t.className=`toast toast-${type}`;
+    t.innerHTML=`<svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor">${icons[type]||icons.info}</svg><span>${msg}</span>`;
+    this._wrap.appendChild(t);
+    setTimeout(()=>{ t.style.opacity='0'; t.style.transform='translateX(20px)'; t.style.transition='all .3s'; setTimeout(()=>t.remove(),300); }, duration);
+  },
+  success(m,d){ this.show(m,'success',d); },
+  error(m,d)  { this.show(m,'error',d);   },
+  info(m,d)   { this.show(m,'info',d);    },
+  xp(amount)  { this.show(`+${amount} XP зароблено!`,'xp',2500); },
+};
+
+// Dark mode
+function toggleDark(){
+  const d = document.documentElement.classList.toggle('dark');
+  localStorage.setItem('darkMode', d);
+  fetch('/api/user/darkmode',{method:'POST',headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},body:JSON.stringify({dark:d})});
+}
+
+// Section switcher
+function showSection(name, allSections){
+  allSections.forEach(s=>{
+    const el=document.getElementById('section-'+s);
+    const nav=document.getElementById('nav-'+s);
+    if(el){ el.classList.remove('active'); }
+    if(nav){ nav.classList.remove('active'); }
+  });
+  const target=document.getElementById('section-'+name);
+  const navTarget=document.getElementById('nav-'+name);
+  if(target) target.classList.add('active');
+  if(navTarget) navTarget.classList.add('active');
+}
+</script>
+<!--
+  LUMIO — Smart Study Mascot
+  An SVG fox-like digital companion. Inline, no external deps.
+  Usage: 
+  States via JS: lumio.setState('happy'|'thinking'|'celebrating'|'idle'|'sleeping'|'encouraging')
+-->
+<style>
+.lumio-wrap{position:relative;display:inline-flex;align-items:flex-end;justify-content:center}
+.lumio-svg{transition:transform .3s ease}
+.lumio-wrap:hover .lumio-svg{transform:scale(1.05) rotate(-2deg)}
+/* Idle bob */
+@keyframes lumio-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+/* Celebrate jump */
+@keyframes lumio-jump{0%,100%{transform:translateY(0) scale(1)}40%{transform:translateY(-14px) scale(1.08)}70%{transform:translateY(-6px) scale(.97)}}
+/* Thinking tilt */
+@keyframes lumio-think{0%,100%{transform:rotate(0)}50%{transform:rotate(6deg)}}
+/* Sleeping breathe */
+@keyframes lumio-sleep{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.96)}}
+/* Encouraging pulse */
+@keyframes lumio-pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.07)}}
+/* Tail wag */
+@keyframes lumio-tail{0%,100%{transform:rotate(0)}30%{transform:rotate(12deg)}70%{transform:rotate(-8deg)}}
+/* Eye blink */
+@keyframes lumio-blink{0%,90%,100%{scaleY:1}95%{transform:scaleY(.05)}}
+/* XP float */
+@keyframes xp-float{0%{opacity:0;transform:translateY(0) scale(.8)}20%{opacity:1;transform:translateY(-8px) scale(1.1)}80%{opacity:1;transform:translateY(-32px)}100%{opacity:0;transform:translateY(-48px) scale(.9)}}
+.xp-float-el{position:absolute;top:-8px;left:50%;transform:translateX(-50%);
+  font-size:13px;font-weight:700;color:#6366f1;pointer-events:none;
+  animation:xp-float 1.4s ease forwards}
+/* Speech bubble */
+.lumio-bubble{position:absolute;bottom:calc(100% + 6px);left:50%;transform:translateX(-50%);
+  background:white;border:1.5px solid #e2e8f0;border-radius:12px;
+  padding:7px 12px;font-size:12px;font-weight:500;color:#374151;
+  white-space:nowrap;box-shadow:0 4px 12px rgba(0,0,0,.1);
+  animation:fadeIn .25s ease;pointer-events:none;z-index:10}
+.dark .lumio-bubble{background:#1f2937;border-color:#374151;color:#e2e8f0}
+.lumio-bubble::after{content:'';position:absolute;top:100%;left:50%;transform:translateX(-50%);
+  border:6px solid transparent;border-top-color:white}
+.dark .lumio-bubble::after{border-top-color:#1f2937}
+@keyframes fadeIn{from{opacity:0;transform:translateX(-50%) translateY(4px)}to{opacity:1;transform:translateX(-50%) translateY(0)}}
+</style>
+
+<!-- Lumio SVG — scalable via width/height on wrapper -->
+<template id="lumio-template">
+<div class="lumio-wrap" id="lumio-root">
+  <div id="lumio-bubble-wrap"></div>
+  <svg id="lumio-svg" class="lumio-svg" width="72" height="80" viewBox="0 0 72 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+    <!-- Tail -->
+    <g id="lumio-tail" style="transform-origin:20px 62px">
+      <ellipse cx="16" cy="65" rx="11" ry="7" fill="#f97316" transform="rotate(-20 16 65)"/>
+      <ellipse cx="16" cy="65" rx="7" ry="4" fill="#fed7aa" transform="rotate(-20 16 65)"/>
+    </g>
+    <!-- Body -->
+    <ellipse cx="36" cy="56" rx="20" ry="18" fill="#f97316"/>
+    <ellipse cx="36" cy="58" rx="13" ry="11" fill="#fed7aa"/>
+    <!-- Legs -->
+    <rect x="20" y="68" width="9" height="10" rx="4" fill="#f97316"/>
+    <rect x="43" y="68" width="9" height="10" rx="4" fill="#f97316"/>
+    <!-- Paws -->
+    <ellipse cx="24" cy="78" rx="6" ry="3.5" fill="#fb923c"/>
+    <ellipse cx="48" cy="78" rx="6" ry="3.5" fill="#fb923c"/>
+    <!-- Head -->
+    <ellipse cx="36" cy="34" rx="18" ry="17" fill="#f97316"/>
+    <!-- Ears -->
+    <polygon points="18,22 12,6 26,16" fill="#f97316"/>
+    <polygon points="54,22 60,6 46,16" fill="#f97316"/>
+    <polygon points="19,21 14,9 25,17" fill="#fda4af"/>
+    <polygon points="53,21 58,9 47,17" fill="#fda4af"/>
+    <!-- Face white patch -->
+    <ellipse cx="36" cy="36" rx="11" ry="10" fill="#fed7aa"/>
+    <!-- Eyes -->
+    <g id="lumio-eye-l">
+      <ellipse cx="29" cy="31" rx="4.5" ry="4.5" fill="white"/>
+      <ellipse cx="30" cy="31" rx="2.5" ry="2.5" fill="#1e1b4b"/>
+      <ellipse cx="30.8" cy="30" rx="1" ry="1" fill="white"/>
+    </g>
+    <g id="lumio-eye-r">
+      <ellipse cx="43" cy="31" rx="4.5" ry="4.5" fill="white"/>
+      <ellipse cx="44" cy="31" rx="2.5" ry="2.5" fill="#1e1b4b"/>
+      <ellipse cx="44.8" cy="30" rx="1" ry="1" fill="white"/>
+    </g>
+    <!-- Nose -->
+    <ellipse cx="36" cy="38" rx="2.5" ry="1.8" fill="#c2410c"/>
+    <!-- Mouth (happy) -->
+    <path id="lumio-mouth" d="M31 41 Q36 45 41 41" stroke="#c2410c" stroke-width="1.8" stroke-linecap="round" fill="none"/>
+    <!-- Indigo scarf/gem -->
+    <rect x="26" y="47" width="20" height="6" rx="3" fill="#6366f1"/>
+    <ellipse cx="36" cy="50" rx="4" ry="3" fill="#818cf8"/>
+    <ellipse cx="36" cy="50" rx="2" ry="1.5" fill="white" opacity=".7"/>
+    <!-- Blush -->
+    <ellipse cx="22" cy="38" rx="4" ry="2.5" fill="#fca5a5" opacity=".6"/>
+    <ellipse cx="50" cy="38" rx="4" ry="2.5" fill="#fca5a5" opacity=".6"/>
+  </svg>
+</div>
+</template>
+
+<script>
+// ── Lumio mascot controller ────────────────────────────────────────────────
+const Lumio = (() => {
+  const STATES = {
+    idle:        { anim:'lumio-bob 2.5s ease-in-out infinite',   tail:true,  msg:null },
+    happy:       { anim:'lumio-jump .8s ease',                   tail:true,  msg:'Чудово!' },
+    thinking:    { anim:'lumio-think 1.2s ease-in-out infinite', tail:false, msg:'Думаю...' },
+    celebrating: { anim:'lumio-jump .6s ease 3',                 tail:true,  msg:'🎉 Так тримати!' },
+    sleeping:    { anim:'lumio-sleep 2s ease-in-out infinite',   tail:false, msg:'Zzz...' },
+    encouraging: { anim:'lumio-pulse 1s ease-in-out infinite',   tail:true,  msg:'Ти можеш!' },
+  };
+
+  let currentRoot = null;
+
+  function mount(container, size=72) {
+    const tpl = document.getElementById('lumio-template');
+    if(!tpl || !container) return;
+    const clone = tpl.content.cloneNode(true);
+    container.appendChild(clone);
+    // Return an instance object for this container
+    const root = container.querySelector('#lumio-root');
+    const svg  = container.querySelector('#lumio-svg');
+    if(svg && size !== 72){
+      const ratio = size/72;
+      svg.setAttribute('width', size);
+      svg.setAttribute('height', Math.round(80*ratio));
+    }
+    currentRoot = root; // also keep global for backward compat
+    const instance = createInstance(root);
+    instance.setState('idle');
+    return instance;
+  }
+
+  function createInstance(root) {
+    return {
+      setState(state, customMsg) { _setState(root, state, customMsg); },
+      showXP(amount)             { _showXP(root, amount); },
+      speak(msg, state)          { _setState(root, state||'idle', msg); },
+    };
+  }
+
+  function setState(state, customMsg) {
+    if(!currentRoot) return;
+    _setState(currentRoot, state, customMsg);
+  }
+  function showXP(amount){ if(currentRoot) _showXP(currentRoot, amount); }
+  function speak(msg,state){ if(currentRoot) _setState(currentRoot, state||'idle', msg); }
+
+  function _setState(root, state, customMsg) {
+    if(!root) return;
+    const cfg = STATES[state] || STATES.idle;
+    const svg = currentRoot.querySelector('#lumio-svg');
+    const tail= currentRoot.querySelector('#lumio-tail');
+    const bubWrap = currentRoot.querySelector('#lumio-bubble-wrap');
+
+    if(svg) svg.style.animation = cfg.anim;
+    if(tail) tail.style.animation = cfg.tail ? 'lumio-tail 1.2s ease-in-out infinite' : '';
+
+    // Mouth expression
+    const mouth = root.querySelector('#lumio-mouth');
+    if(mouth){
+      if(state === 'sleeping') mouth.setAttribute('d','M31 41 Q36 39 41 41');
+      else if(state === 'thinking') mouth.setAttribute('d','M31 42 Q36 41 41 42');
+      else mouth.setAttribute('d','M31 41 Q36 45 41 41');
+    }
+
+    // Speech bubble
+    const msg = customMsg || cfg.msg;
+    if(bubWrap){
+      bubWrap.innerHTML = '';
+      if(msg){
+        const bub = document.createElement('div');
+        bub.className = 'lumio-bubble';
+        bub.textContent = msg;
+        bubWrap.appendChild(bub);
+        setTimeout(()=>{ if(bub.parentNode) bub.remove(); }, 3000);
+      }
+    }
+  }
+
+  function showXP(amount) {
+    if(!currentRoot) return;
+    const el = document.createElement('div');
+    el.className = 'xp-float-el';
+    el.textContent = `+${amount} XP`;
+    currentRoot.appendChild(el);
+    setTimeout(()=>el.remove(), 1500);
+    setState('happy');
+    setTimeout(()=>setState('idle'), 1000);
+  }
+
+  function speak(msg, state='idle') {
+    setState(state, msg);
+  }
+
+  return { mount, setState, showXP, speak };
+})();
+</script>
+
+
+</head>
+<body>
+<div id="tooltip"></div>
+<div class="toast-wrap" id="toast-root"></div>
+
+<!-- ══════════ AI OVERLAY ══════════ -->
+<div id="ai-panel" aria-label="AI Асистент">
+  <div style="display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--c-border)">
+    <div style="display:flex;align-items:center;gap:10px">
+      <div style="width:32px;height:32px;border-radius:99px;background:linear-gradient(135deg,var(--c-primary),var(--c-accent));display:flex;align-items:center;justify-content:center">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+      </div>
+      <div>
+        <p style="font-size:14px;font-weight:600;color:var(--c-text)">Lumio AI</p>
+        <div style="display:flex;align-items:center;gap:4px"><span style="width:6px;height:6px;border-radius:99px;background:#22c55e;display:block"></span><span style="font-size:11px;color:var(--c-muted)">Онлайн</span></div>
+      </div>
+    </div>
+    <button onclick="toggleAI()" class="btn btn-ghost btn-icon">
+      <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>
+  </div>
+  <div id="chat-msgs" style="flex:1;overflow-y:auto;padding:12px;display:flex;flex-direction:column;gap:8px">
+    <div class="chat-msg-ai">Привіт! Я Lumio — твій AI-асистент. Запитай мене про будь-який матеріал або попроси пояснення 🦊</div>
+  </div>
+  <div style="padding:12px;border-top:1px solid var(--c-border)">
+    <div style="display:flex;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+      <button onclick="quickChat('Що вивчити далі?')" style="font-size:11px;padding:4px 10px;border-radius:99px;background:var(--c-border);border:none;cursor:pointer;color:var(--c-muted)">Що далі?</button>
+      <button onclick="quickChat('Поясни слабкі теми')" style="font-size:11px;padding:4px 10px;border-radius:99px;background:var(--c-border);border:none;cursor:pointer;color:var(--c-muted)">Слабкі теми</button>
+      <button onclick="quickChat('Як покращити результат?')" style="font-size:11px;padding:4px 10px;border-radius:99px;background:var(--c-border);border:none;cursor:pointer;color:var(--c-muted)">Поради</button>
+    </div>
+    <div style="display:flex;gap:8px">
+      <input id="chat-input" class="input" placeholder="Напиши питання..." style="flex:1;padding:9px 12px;font-size:13px"
+        onkeydown="if(event.key==='Enter') sendChat()">
+      <button onclick="sendChat()" class="btn btn-primary btn-icon">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"/></svg>
+      </button>
+    </div>
+  </div>
+</div>
+<button id="ai-fab" onclick="toggleAI()" aria-label="Відкрити AI асистента">
+  <svg width="22" height="22" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9.663 17h4.673M12 3v1m6.364 1.636l-.707.707M21 12h-1M4 12H3m3.343-5.657l-.707-.707m2.828 9.9a5 5 0 117.072 0l-.548.547A3.374 3.374 0 0014 18.469V19a2 2 0 11-4 0v-.531c0-.895-.356-1.754-.988-2.386l-.548-.547z"/></svg>
+</button>
+
+<!-- ══════════ TOUR ══════════ -->
+<div id="tour-overlay"></div>
+<div id="tour-card">
+  <div style="display:flex;justify-content:center;gap:6px;margin-bottom:14px" id="tour-dots"></div>
+  <div style="display:flex;justify-content:center;margin-bottom:12px" id="tour-lumio-wrap"></div>
+  <h3 style="font-size:16px;font-weight:700;color:var(--c-text);margin-bottom:6px;text-align:center" id="tour-title"></h3>
+  <p style="font-size:13px;color:var(--c-muted);margin-bottom:16px;text-align:center;line-height:1.5" id="tour-text"></p>
+  <div style="display:flex;gap:8px">
+    <button onclick="tourPrev()" id="tour-prev" class="btn btn-secondary" style="flex:1">Назад</button>
+    <button onclick="tourNext()" id="tour-next" class="btn btn-primary" style="flex:1">Далі</button>
+  </div>
+  <button onclick="skipTour()" style="display:block;margin:10px auto 0;font-size:12px;color:var(--c-subtle);background:none;border:none;cursor:pointer">Пропустити тур</button>
+</div>
+
+<!-- ══════════ LAYOUT ══════════ -->
+<div style="display:flex;min-height:100vh">
+
+  <!-- Sidebar -->
+  <aside id="sidebar" style="width:220px;flex-shrink:0;background:var(--c-surface);border-right:1px solid var(--c-border);display:flex;flex-direction:column;position:sticky;top:0;height:100vh;overflow-y:auto;transition:width .2s">
+
+    <!-- Logo -->
+    <div style="padding:18px 16px 14px;border-bottom:1px solid var(--c-border)">
+      <div style="display:flex;align-items:center;gap:10px">
+        <div style="width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--c-primary),var(--c-accent));display:flex;align-items:center;justify-content:center;flex-shrink:0">
+          <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+        </div>
+        <span style="font-size:15px;font-weight:700;color:var(--c-text)">Smart Study</span>
+      </div>
+    </div>
+
+    <!-- User + Level -->
+    <div style="padding:14px 16px;border-bottom:1px solid var(--c-border)">
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px">
+        <div class="avatar avatar-md avatar-t1" id="sb-avatar">{{ (user.username or 'U')[0].upper() }}</div>
+        <div style="flex:1;min-width:0">
+          <p style="font-size:13px;font-weight:600;color:var(--c-text);truncate">{{ user.username or 'Студент' }}</p>
+          <span class="badge-level" id="sb-level-badge">Рів. —</span>
+        </div>
+      </div>
+      <div class="xp-track"><div class="xp-fill" id="sb-xp-fill" style="width:0%"></div></div>
+      <div style="display:flex;justify-content:space-between;margin-top:5px;font-size:11px;color:var(--c-subtle)">
+        <span id="sb-xp-cur">0 XP</span><span id="sb-xp-next">— до рівня</span>
+      </div>
+    </div>
+
+    <!-- Nav -->
+    <nav style="padding:10px 8px;flex:1;display:flex;flex-direction:column;gap:2px">
+      <button onclick="showSect('overview')"  id="nav-overview"  class="nav-link active">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>Огляд
+      </button>
+      <button onclick="showSect('materials')" id="nav-materials" class="nav-link">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>Матеріали
+      </button>
+      <button onclick="showSect('progress')"  id="nav-progress"  class="nav-link">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>Прогрес
+      </button>
+      <button onclick="showSect('history')"   id="nav-history"   class="nav-link">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>Активність
+      </button>
+      <div class="divider" style="margin:6px 4px"></div>
+      <a href="/groups?token={{ token }}" class="nav-link">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M3 7v10a2 2 0 002 2h14a2 2 0 002-2V9a2 2 0 00-2-2h-6l-2-2H5a2 2 0 00-2 2z"/></svg>Групи
+      </a>
+      <a href="/my-flashcards?token={{ token }}" class="nav-link">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10"/></svg>Мої картки
+      </a>
+      <a href="/analytics?token={{ token }}" class="nav-link">
+        <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M16 8v8m-4-5v5m-4-2v2M6 20h12a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>Аналітика
+      </a>
+    </nav>
+
+    <!-- Streak -->
+    <div style="padding:12px 16px;border-top:1px solid var(--c-border)">
+      <div style="display:flex;align-items:center;gap:8px">
+        <svg width="18" height="18" viewBox="0 0 20 20" fill="#f97316"><path fill-rule="evenodd" d="M12.395 2.553a1 1 0 00-1.45-.385c-.345.23-.614.558-.822.88-.214.33-.403.713-.57 1.116-.334.804-.614 1.768-.84 2.734a31.365 31.365 0 00-.613 3.58 2.64 2.64 0 01-.945-1.067c-.328-.68-.398-1.534-.398-2.654A1 1 0 005.05 6.05 6.981 6.981 0 003 11a7 7 0 1011.95-4.95c-.592-.591-.98-.985-1.348-1.467-.363-.476-.724-1.063-1.207-2.03zM12.12 15.12A3 3 0 017 13s.879.5 2.5.5c0-1 .5-4 1.25-4.5.5 1 .786 1.293 1.371 1.879A2.99 2.99 0 0113 13a2.99 2.99 0 01-.879 2.121z" clip-rule="evenodd"/></svg>
+        <span style="font-size:14px;font-weight:700;color:#f97316">{{ user.current_streak or 0 }}</span>
+        <span style="font-size:12px;color:var(--c-muted)">днів</span>
+        <button onclick="toggleDark()" class="btn btn-ghost btn-icon" style="margin-left:auto">
+          <svg width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"/></svg>
+        </button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <main style="flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden">
+
+    <!-- Topbar -->
+    <header style="background:var(--c-surface);border-bottom:1px solid var(--c-border);padding:10px 20px;display:flex;align-items:center;gap:12px;position:sticky;top:0;z-index:100">
+      <div style="position:relative;flex:1;max-width:380px">
+        <svg style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--c-subtle)" width="15" height="15" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+        <input id="search-inp" class="input" placeholder="Пошук матеріалів, карток..." style="padding:8px 12px 8px 32px;font-size:13px" oninput="handleSearch(this.value)">
+        <div id="search-drop" style="display:none;position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--c-surface);border:1px solid var(--c-border);border-radius:var(--r-lg);box-shadow:var(--sh-lg);z-index:200;overflow:hidden"></div>
+      </div>
+      <div style="margin-left:auto;display:flex;align-items:center;gap:8px">
+        <div id="hdr-level" style="display:none" class="badge-level">Рів. 1</div>
+        <div class="avatar avatar-sm avatar-t1">{{ (user.username or 'U')[0].upper() }}</div>
+      </div>
+    </header>
+
+    <!-- Sections -->
+    <div style="flex:1;overflow-y:auto;padding:20px">
+
+      <!-- ① OVERVIEW -->
+      <div id="section-overview" class="page-section active">
+
+        <!-- Hero: Level + XP + Lumio -->
+        <div style="background:linear-gradient(135deg,#4f46e5 0%,#7c3aed 50%,#9333ea 100%);border-radius:var(--r-2xl);padding:24px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;overflow:hidden;position:relative">
+          <div style="position:absolute;top:-20px;right:-20px;width:140px;height:140px;background:rgba(255,255,255,.05);border-radius:99px"></div>
+          <div style="position:absolute;bottom:-30px;left:30%;width:100px;height:100px;background:rgba(255,255,255,.05);border-radius:99px"></div>
+          <div style="position:relative;z-index:1">
+            <p style="font-size:11px;font-weight:600;color:rgba(255,255,255,.6);text-transform:uppercase;letter-spacing:.08em;margin-bottom:4px">{{ user.username or 'Студент' }}</p>
+            <div style="display:flex;align-items:baseline;gap:10px;margin-bottom:12px">
+              <span style="font-size:36px;font-weight:800;color:white" id="hero-level">—</span>
+              <span style="font-size:14px;color:rgba(255,255,255,.7)">рівень</span>
+            </div>
+            <div style="width:240px;background:rgba(255,255,255,.2);border-radius:99px;height:8px;margin-bottom:6px">
+              <div id="hero-xp-fill" style="height:100%;background:white;border-radius:99px;transition:width 1s ease;width:0%"></div>
+            </div>
+            <p style="font-size:12px;color:rgba(255,255,255,.7)" id="hero-xp-text">0 / — XP</p>
+            <p style="font-size:13px;color:rgba(255,255,255,.85);margin-top:8px" id="hero-motivation">Завантаження...</p>
+          </div>
+          <!-- Lumio mascot -->
+          <div style="position:relative;z-index:1;flex-shrink:0" id="hero-lumio"></div>
+        </div>
+
+        <!-- Stats row -->
+        <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:20px">
+          {% for label, val, color in [('Матеріалів', materials|length, '#6366f1'), ('Карток', fc_count, '#22c55e'), ('Тестів', quiz_count, '#8b5cf6'), ('Середній бал', avg_score|string + '%', '#f59e0b')] %}
+          <div class="card" style="padding:16px;text-align:center">
+            <p style="font-size:24px;font-weight:800;color:{{ color }}">{{ val }}</p>
+            <p style="font-size:12px;color:var(--c-muted);margin-top:2px">{{ label }}</p>
+          </div>
+          {% endfor %}
+        </div>
+
+        <!-- Missions -->
+        <div class="card" style="padding:20px;margin-bottom:20px">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+            <div style="display:flex;align-items:center;gap:8px">
+              <div style="width:28px;height:28px;border-radius:8px;background:rgba(245,158,11,.12);display:flex;align-items:center;justify-content:center">
+                <svg width="14" height="14" viewBox="0 0 20 20" fill="#f59e0b"><path fill-rule="evenodd" d="M6 6V5a3 3 0 013-3h2a3 3 0 013 3v1h2a2 2 0 012 2v3.57A22.952 22.952 0 0110 13a22.95 22.95 0 01-8-1.43V8a2 2 0 012-2h2zm2-1a1 1 0 011-1h2a1 1 0 011 1v1H8V5zm1 5a1 1 0 011-1h.01a1 1 0 110 2H10a1 1 0 01-1-1z" clip-rule="evenodd"/><path d="M2 13.692V16a2 2 0 002 2h12a2 2 0 002-2v-2.308A24.974 24.974 0 0110 15c-2.796 0-5.487-.46-8-1.308z"/></svg>
+              </div>
+              <span style="font-size:15px;font-weight:600;color:var(--c-text)">Щоденні місії</span>
+            </div>
+            <span style="font-size:12px;color:var(--c-muted)" id="mission-count-badge"></span>
+          </div>
+          <div id="missions-container" style="display:flex;flex-direction:column;gap:10px">
+            {% for _ in range(3) %}<div class="skeleton" style="height:56px"></div>{% endfor %}
+          </div>
+        </div>
+
+        <!-- Chart + Calendar side by side -->
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:20px;align-items:stretch">
+
+          <!-- Activity chart — custom styled -->
+          <div class="card" style="padding:20px;position:relative;overflow:hidden">
+            <div style="position:absolute;inset:0;background:linear-gradient(135deg,rgba(99,102,241,.04) 0%,transparent 60%);pointer-events:none"></div>
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px">
+              <div>
+                <p style="font-size:13px;font-weight:700;color:var(--c-text)">Активність</p>
+                <p style="font-size:11px;color:var(--c-muted);margin-top:1px">7 днів</p>
+              </div>
+              <div style="width:28px;height:28px;border-radius:8px;background:rgba(99,102,241,.1);display:flex;align-items:center;justify-content:center">
+                <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="#6366f1" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"/></svg>
+              </div>
+            </div>
+            <canvas id="actChart" height="110"></canvas>
+          </div>
+
+          <!-- Calendar — compact card, expands to modal on click -->
+          <div class="card" id="cal-compact"
+            onclick="openCalModal()"
+            style="padding:20px;cursor:pointer;transition:box-shadow .2s,transform .15s;user-select:none;
+                   display:flex;flex-direction:column;position:relative;overflow:hidden"
+            onmouseover="this.style.transform='translateY(-1px)';this.style.boxShadow='0 6px 20px rgba(99,102,241,.15)'"
+            onmouseout="this.style.transform='';this.style.boxShadow=''">
+            <!-- Декоративний фон -->
+            <div style="position:absolute;inset:0;background:linear-gradient(135deg,rgba(139,92,246,.04) 0%,transparent 60%);pointer-events:none"></div>
+            <!-- Хедер -->
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:auto">
+              <div style="display:flex;align-items:center;gap:10px">
+                <div style="width:28px;height:28px;border-radius:8px;background:rgba(139,92,246,.12);display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                  <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="#8b5cf6" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+                </div>
+                <div>
+                  <p style="font-size:13px;font-weight:700;color:var(--c-text)" id="cal-compact-label">Календар активності</p>
+                  <p style="font-size:11px;color:var(--c-muted);margin-top:1px" id="cal-compact-sub">Завантаження...</p>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <div id="cal-lumio-mini" style="position:relative;flex-shrink:0"></div>
+                <span style="font-size:10px;color:var(--c-muted);display:flex;align-items:center;gap:3px;
+                             padding:3px 8px;border-radius:99px;border:1px solid var(--c-border)">
+                  <svg width="10" height="10" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 8V4m0 0h4M4 4l5 5m11-1V4m0 0h-4m4 0l-5 5M4 16v4m0 0h4m-4 0l5-5m11 5l-5-5m5 5v-4m0 4h-4"/>
+                  </svg>
+                  Розгорнути
+                </span>
+              </div>
+            </div>
+            <!-- Бар-чарт — прибитий до низу -->
+            <div id="cal-mini-strip"
+              style="display:flex;gap:3px;align-items:flex-end;margin-top:16px;height:60px"></div>
+          </div><!-- /cal-compact -->
+
+        </div><!-- /chart-cal-grid -->
+
+        <!-- Calendar MODAL overlay -->
+        <div id="cal-modal-overlay"
+          style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:500;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(4px)"
+          onclick="if(event.target===this)closeCalModal()">
+          <div id="cal-modal-box"
+            style="background:var(--c-surface);border-radius:20px;padding:28px;width:100%;max-width:480px;
+                   box-shadow:0 24px 64px rgba(0,0,0,.25);position:relative;
+                   animation:calModalIn .25s cubic-bezier(.34,1.56,.64,1)">
+            <!-- Modal header -->
+            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px">
+              <div style="display:flex;align-items:center;gap:12px">
+                <div id="cal-lumio" style="position:relative;flex-shrink:0"></div>
+                <div>
+                  <p style="font-size:16px;font-weight:700;color:var(--c-text)" id="cal-month-label">Календар</p>
+                  <p style="font-size:12px;color:var(--c-muted);margin-top:2px" id="cal-sub">...</p>
+                </div>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px">
+                <button onclick="calPrev()" style="width:30px;height:30px;border-radius:8px;border:1.5px solid var(--c-border);background:var(--c-surface);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--c-muted)">
+                  <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+                </button>
+                <button onclick="calNext()" id="cal-next-btn" style="width:30px;height:30px;border-radius:8px;border:1.5px solid var(--c-border);background:var(--c-surface);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--c-muted)">
+                  <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+                </button>
+                <button onclick="closeCalModal()" style="width:30px;height:30px;border-radius:8px;border:1.5px solid var(--c-border);background:var(--c-surface);cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--c-muted);margin-left:4px">
+                  <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+              </div>
+            </div>
+            <!-- Day labels -->
+            <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin-bottom:6px">
+              <div style="text-align:center;font-size:10px;font-weight:600;color:var(--c-subtle)">ПН</div>
+              <div style="text-align:center;font-size:10px;font-weight:600;color:var(--c-subtle)">ВТ</div>
+              <div style="text-align:center;font-size:10px;font-weight:600;color:var(--c-subtle)">СР</div>
+              <div style="text-align:center;font-size:10px;font-weight:600;color:var(--c-subtle)">ЧТ</div>
+              <div style="text-align:center;font-size:10px;font-weight:600;color:var(--c-subtle)">ПТ</div>
+              <div style="text-align:center;font-size:10px;font-weight:600;color:var(--c-subtle)">СБ</div>
+              <div style="text-align:center;font-size:10px;font-weight:600;color:#ef4444">НД</div>
+            </div>
+            <!-- Calendar grid -->
+            <div id="cal-grid" style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px"></div>
+            <!-- Legend -->
+            <div style="display:flex;align-items:center;justify-content:flex-end;gap:8px;margin-top:16px">
+              <span style="font-size:10px;color:var(--c-subtle)">менше</span>
+              <div style="display:flex;gap:3px">
+                <div style="width:12px;height:12px;border-radius:3px;background:var(--c-border)"></div>
+                <div style="width:12px;height:12px;border-radius:3px;background:#c7d2fe"></div>
+                <div style="width:12px;height:12px;border-radius:3px;background:#818cf8"></div>
+                <div style="width:12px;height:12px;border-radius:3px;background:#6366f1"></div>
+                <div style="width:12px;height:12px;border-radius:3px;background:#312e81"></div>
+              </div>
+              <span style="font-size:10px;color:var(--c-subtle)">більше</span>
+            </div>
+          </div>
+        </div><!-- /chart+calendar grid -->
+
+        <!-- Recent materials -->
+        {% if materials %}
+        <div class="card" style="padding:20px">
+          <p style="font-size:14px;font-weight:600;color:var(--c-text);margin-bottom:14px">Недавні матеріали</p>
+          <div style="display:flex;flex-direction:column;gap:4px">
+            {% for m in materials[:6] %}
+            <a href="/m/{{ m.uuid }}?token={{ token }}" style="display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:var(--r-md);text-decoration:none;transition:background .15s" onmouseover="this.style.background='rgba(99,102,241,.06)'" onmouseout="this.style.background='transparent'">
+              <div style="width:34px;height:34px;border-radius:10px;background:{% if m.is_favorite %}rgba(245,158,11,.12){% else %}rgba(99,102,241,.1){% endif %};display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                <svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="{% if m.is_favorite %}#f59e0b{% else %}var(--c-primary){% endif %}" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+              </div>
+              <div style="flex:1;min-width:0">
+                <p style="font-size:13px;font-weight:500;color:var(--c-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{ m.title }}</p>
+                <p style="font-size:11px;color:var(--c-subtle)">{{ m.last_opened_at.strftime('%d.%m.%Y') if m.last_opened_at else m.created_at.strftime('%d.%m.%Y') }}</p>
+              </div>
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="var(--c-subtle)" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </a>
+            {% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div><!-- /overview -->
+
+      <!-- ② MATERIALS -->
+      <div id="section-materials" class="page-section">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+          <p style="font-size:18px;font-weight:700;color:var(--c-text)">Всі матеріали</p>
+          <div style="display:flex;gap:8px">
+            <select class="input" style="width:auto;padding:7px 12px;font-size:13px" onchange="sortMats(this.value)">
+              <option value="opened">За відкриттям</option>
+              <option value="created">За датою</option>
+              <option value="name">За назвою</option>
+            </select>
+            <input class="input" placeholder="Фільтр..." style="width:140px;padding:7px 12px;font-size:13px" oninput="filterMats(this.value)">
+          </div>
+        </div>
+        {% if materials %}
+        <div id="mats-list" style="display:flex;flex-direction:column;gap:8px">
+          {% for m in materials %}
+          <div class="card card-lift" data-title="{{ m.title }}" data-created="{{ m.created_at.isoformat() }}" data-opened="{{ m.last_opened_at.isoformat() if m.last_opened_at else m.created_at.isoformat() }}" style="padding:14px 16px">
+            <div style="display:flex;align-items:center;gap:12px">
+              <div style="width:38px;height:38px;border-radius:10px;background:{% if m.is_favorite %}rgba(245,158,11,.1){% else %}rgba(99,102,241,.08){% endif %};display:flex;align-items:center;justify-content:center;flex-shrink:0">
+                {% if m.is_favorite %}
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="#f59e0b"><path d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
+                {% else %}
+                <svg width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="var(--c-primary)" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                {% endif %}
+              </div>
+              <div style="flex:1;min-width:0">
+                <p class="mat-title" style="font-size:14px;font-weight:500;color:var(--c-text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer" onclick="startRename('{{ m.uuid }}',this)">{{ m.title }}</p>
+                <input class="mat-rename input hidden" style="font-size:14px;padding:3px 8px;width:300px" onblur="saveRename('{{ m.uuid }}',this)" onkeydown="if(event.key==='Enter')this.blur()">
+                <p style="font-size:11px;color:var(--c-subtle);margin-top:2px">{{ m.created_at.strftime('%d.%m.%Y') }}{% if m.total_study_seconds %} · {{ m.total_study_seconds//60 }}хв{% endif %}{% if m.tags %} · {{ m.tags }}{% endif %}</p>
+              </div>
+              <div style="display:flex;align-items:center;gap:4px;flex-shrink:0">
+                <button onclick="toggleFav('{{ m.uuid }}',this)" class="btn btn-ghost btn-icon">
+                  <svg width="15" height="15" fill="{% if m.is_favorite %}#f59e0b{% else %}none{% endif %}" viewBox="0 0 24 24" stroke="{% if m.is_favorite %}#f59e0b{% else %}var(--c-subtle){% endif %}" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M11.049 2.927c.3-.921 1.603-.921 1.902 0l1.519 4.674a1 1 0 00.95.69h4.915c.969 0 1.371 1.24.588 1.81l-3.976 2.888a1 1 0 00-.363 1.118l1.518 4.674c.3.922-.755 1.688-1.538 1.118l-3.976-2.888a1 1 0 00-1.176 0l-3.976 2.888c-.783.57-1.838-.197-1.538-1.118l1.518-4.674a1 1 0 00-.363-1.118l-3.976-2.888c-.784-.57-.38-1.81.588-1.81h4.914a1 1 0 00.951-.69l1.519-4.674z"/></svg>
+                </button>
+                <a href="/m/{{ m.uuid }}?token={{ token }}" class="btn btn-primary btn-sm">Відкрити</a>
+                <button onclick="deleteMat('{{ m.uuid }}',this)" class="btn btn-danger btn-icon">
+                  <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                </button>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="card" style="padding:60px 20px;text-align:center">
+          <div id="empty-lumio" style="display:flex;justify-content:center;margin-bottom:16px"></div>
+          <p style="font-size:16px;font-weight:600;color:var(--c-text);margin-bottom:6px">Ще немає матеріалів</p>
+          <p style="font-size:13px;color:var(--c-muted)">Надішли PDF, Word або текст у Telegram-бота — я все зроблю!</p>
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- ③ PROGRESS -->
+      <div id="section-progress" class="page-section">
+        <p style="font-size:18px;font-weight:700;color:var(--c-text);margin-bottom:16px">Прогрес навчання</p>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px">
+          <div class="card" style="padding:20px;text-align:center">
+            <p style="font-size:32px;font-weight:800;color:#22c55e">{{ avg_score }}%</p>
+            <p style="font-size:12px;color:var(--c-muted);margin-top:4px">Середній бал</p>
+          </div>
+          <div class="card" style="padding:20px;text-align:center">
+            <p style="font-size:32px;font-weight:800;color:var(--c-primary)">{{ quiz_count }}</p>
+            <p style="font-size:12px;color:var(--c-muted);margin-top:4px">Тестів пройдено</p>
+          </div>
+        </div>
+        {% if quiz_stats %}
+        <div class="card" style="padding:20px;margin-bottom:12px">
+          <p style="font-size:14px;font-weight:600;color:var(--c-text);margin-bottom:14px">Результати</p>
+          <canvas id="quizChart" height="110"></canvas>
+        </div>
+        <div class="card" style="padding:20px">
+          <p style="font-size:14px;font-weight:600;color:var(--c-text);margin-bottom:12px">Історія</p>
+          {% for s in quiz_stats %}
+          <div style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:var(--r-md);{% if not loop.last %}border-bottom:1px solid var(--c-border);{% endif %}">
+            <div>
+              <p style="font-size:13px;font-weight:500;color:var(--c-text)">{{ s.title[:40] }}</p>
+              <p style="font-size:11px;color:var(--c-subtle)">{{ s.date }} · {{ s.time }}</p>
+            </div>
+            <span style="font-size:14px;font-weight:700;color:{% if s.percent >= 80 %}#22c55e{% elif s.percent >= 50 %}#f59e0b{% else %}#ef4444{% endif %}">{{ s.percent }}%</span>
+          </div>
+          {% endfor %}
+        </div>
+        {% endif %}
+      </div>
+
+      <!-- ④ HISTORY -->
+      <div id="section-history" class="page-section">
+        <p style="font-size:18px;font-weight:700;color:var(--c-text);margin-bottom:16px">Активність</p>
+        {% if logs %}
+        <div class="card" style="padding:20px">
+          {% for log in logs %}
+          <div style="display:flex;align-items:flex-start;gap:12px;{% if not loop.last %}padding-bottom:12px;margin-bottom:12px;border-bottom:1px solid var(--c-border);{% endif %}">
+            <div style="width:32px;height:32px;border-radius:99px;flex-shrink:0;display:flex;align-items:center;justify-content:center;background:{% if log.action == 'quiz_complete' %}rgba(34,197,94,.1){% else %}rgba(99,102,241,.1){% endif %}">
+              {% if log.action == 'quiz_complete' %}
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="#22c55e" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+              {% else %}
+              <svg width="14" height="14" fill="none" viewBox="0 0 24 24" stroke="var(--c-primary)" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+              {% endif %}
+            </div>
+            <div>
+              <p style="font-size:13px;color:var(--c-text)">{{ log.detail or log.action }}</p>
+              <p style="font-size:11px;color:var(--c-subtle);margin-top:2px">{{ log.created_at.strftime('%d.%m %H:%M') }}</p>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
+        <div class="card" style="padding:60px 20px;text-align:center">
+          <p style="font-size:13px;color:var(--c-muted)">Активності поки немає</p>
+        </div>
+        {% endif %}
+      </div>
+
+    </div><!-- /padding -->
+  </main>
+</div><!-- /layout -->
+
+<script>
+const TOKEN = "{{ token }}";
+const SEVEN = {{ seven_days | safe }};
+{% if quiz_stats %}
+const QS_LABELS = {{ quiz_stats | map(attribute='title') | list | tojson }};
+const QS_SCORES = {{ quiz_stats | map(attribute='percent') | list | tojson }};
+{% endif %}
+
+// ── Sections ──────────────────────────────────────────────────────────────────
+const SECTS = ['overview','materials','progress','history'];
+function showSect(n){ showSection(n, SECTS); }
+
+// ── Charts ────────────────────────────────────────────────────────────────────
+(()=>{
+  const isDark = document.documentElement.classList.contains('dark');
+  const gridColor  = isDark ? 'rgba(255,255,255,.06)' : 'rgba(0,0,0,.05)';
+  const labelColor = isDark ? '#64748b' : '#9ca3af';
+  const maxVal = Math.max(1, ...SEVEN.map(d=>d.count));
+
+  // Gradient fill
+  const ctx = document.getElementById('actChart').getContext('2d');
+  const grad = ctx.createLinearGradient(0,0,0,140);
+  grad.addColorStop(0,  'rgba(99,102,241,.35)');
+  grad.addColorStop(.6, 'rgba(99,102,241,.08)');
+  grad.addColorStop(1,  'rgba(99,102,241,0)');
+
+  new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: SEVEN.map(d=>d.label),
+      datasets: [{
+        data: SEVEN.map(d=>d.count),
+        borderColor: '#6366f1',
+        borderWidth: 2.5,
+        backgroundColor: grad,
+        fill: true,
+        tension: 0.45,
+        pointBackgroundColor: SEVEN.map(d=>d.count>0?'#6366f1':'transparent'),
+        pointBorderColor:     SEVEN.map(d=>d.count>0?'white':'transparent'),
+        pointBorderWidth: 2,
+        pointRadius: SEVEN.map(d=>d.count>0?5:0),
+        pointHoverRadius: 7,
+        pointHoverBackgroundColor: '#6366f1',
+        pointHoverBorderColor: 'white',
+        pointHoverBorderWidth: 2,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#1e293b',
+          titleColor: '#94a3b8',
+          bodyColor: '#f1f5f9',
+          padding: 10,
+          cornerRadius: 10,
+          displayColors: false,
+          callbacks: {
+            title: items => items[0].label,
+            label: item => item.raw + (item.raw===1?' дія':item.raw>=2&&item.raw<=4?' дії':' дій'),
+          }
+        }
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          border: { display: false },
+          ticks: { color: labelColor, font: { size: 11 } }
+        },
+        y: {
+          beginAtZero: true,
+          max: Math.max(5, maxVal + 1),
+          grid: { color: gridColor, drawBorder: false },
+          border: { display: false },
+          ticks: {
+            color: labelColor,
+            font: { size: 10 },
+            stepSize: 1,
+            padding: 6,
+            callback: v => v > 0 ? v : '',
+          }
+        }
+      },
+      interaction: { mode: 'index', intersect: false },
+      elements: { line: { capBezierPoints: true } },
+      animation: { duration: 800, easing: 'easeInOutQuart' },
+    }
+  });
+})();
+{% if quiz_stats %}
+new Chart(document.getElementById('quizChart'),{
+  type:'bar',
+  data:{labels:QS_LABELS.map(l=>l.length>18?l.slice(0,18)+'…':l),
+    datasets:[{data:QS_SCORES,backgroundColor:'#6366f1',borderRadius:6}]},
+  options:{plugins:{legend:{display:false}},scales:{y:{min:0,max:100,ticks:{callback:v=>v+'%',font:{size:10}}}}}
+});
+{% endif %}
+
+// ── Calendar Heatmap ─────────────────────────────────────────────────────────
+const CAL_MONTHS = ['Січень','Лютий','Березень','Квітень','Травень','Червень',
+  'Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
+const CAL_DAYS_SHORT = ['Пн','Вт','Ср','Чт','Пт','Сб','Нд'];
+
+let calData         = {};
+let calYear         = 0;
+let calMonth        = 0;
+let calLumio        = null;
+let calLumioMounted = false;
+let calModalOpen    = false;
+
+// Tooltip
+const calTip = document.createElement('div');
+calTip.id = 'cal-tip';
+document.body.appendChild(calTip);
+
+async function loadCalData(){
+  try{
+    const r = await fetch('/api/analytics/heatmap?days=120',{headers:{'ngrok-skip-browser-warning':'true'}});
+    const arr = await r.json();
+    calData = {};
+    arr.forEach(d=>{ calData[d.date] = d; });
+  }catch(e){}
+}
+
+// ── Compact mini strip (last 14 days as bar chart) ────────────────────────────
+function renderMiniStrip(){
+  const strip = document.getElementById('cal-mini-strip');
+  if(!strip) return;
+  const now   = new Date();
+  const days  = [];
+  for(let i=13; i>=0; i--){
+    const d = new Date(now);
+    d.setDate(d.getDate()-i);
+    days.push(d.toISOString().slice(0,10));
+  }
+  const maxCount = Math.max(1, ...days.map(ds=>(calData[ds]||{}).count||0));
+  strip.innerHTML = '';
+  days.forEach(ds=>{
+    const cnt  = (calData[ds]||{}).count||0;
+    const pct  = cnt/maxCount;
+    const col  = cnt===0?'0':cnt<=2?'1':cnt<=5?'2':cnt<=10?'3':'4';
+    const bar  = document.createElement('div');
+    const h    = cnt===0 ? 3 : Math.max(6, Math.round(pct*56));
+    bar.className = `cal-bar cal-bar-${cnt===0?0:1}`;
+    bar.style.cssText = `
+      flex:1;height:${h}px;align-self:flex-end;border-radius:4px 4px 0 0;
+      background:${cnt===0?'var(--c-border)':col<=1?'#c7d2fe':col<=2?'#818cf8':col<=3?'#6366f1':'#312e81'};
+      transition:height .4s ease,opacity .15s;
+    `;
+    bar.title = ds+': '+(cnt?cnt+' дій':'немає');
+    // Click bar → open modal on that date's month
+    bar.addEventListener('click', e=>{
+      e.stopPropagation();
+      const dt = new Date(ds);
+      calYear  = dt.getFullYear();
+      calMonth = dt.getMonth();
+      openCalModal();
+    });
+    strip.appendChild(bar);
+  });
+
+  // Compact label update
+  const now2 = new Date();
+  const todayDs = now2.toISOString().slice(0,10);
+  const todayD  = calData[todayDs];
+  const todayCnt = todayD ? todayD.count : 0;
+  const el = document.getElementById('cal-compact-label');
+  const sub = document.getElementById('cal-compact-sub');
+  if(el) el.textContent = CAL_MONTHS[now2.getMonth()]+' '+now2.getFullYear();
+  if(sub){
+    const week = days.filter(ds=>( calData[ds]||{}).count>0).length;
+    sub.textContent = `${week} активних за 2 тижні · сьогодні: ${todayCnt} дій`;
+  }
+}
+
+// ── Modal open / close ────────────────────────────────────────────────────────
+function openCalModal(){
+  const overlay = document.getElementById('cal-modal-overlay');
+  overlay.style.display = 'flex';
+  calModalOpen = true;
+  document.body.style.overflow = 'hidden';
+
+  // Init Lumio in modal header (only once)
+  if(!calLumioMounted){
+    calLumioMounted = true;
+    const wrap = document.getElementById('cal-lumio');
+    if(wrap && typeof Lumio !== 'undefined'){
+      calLumio = Lumio.mount(wrap, 48);
+      wrap.querySelector('#lumio-svg')?.classList.add('cal-lumio-anim');
+    }
+  }
+  renderCalendar();
+}
+
+function closeCalModal(){
+  const overlay = document.getElementById('cal-modal-overlay');
+  overlay.style.display = 'none';
+  calModalOpen = false;
+  document.body.style.overflow = '';
+  calTip.style.display = 'none';
+}
+
+document.addEventListener('keydown', e=>{ if(e.key==='Escape' && calModalOpen) closeCalModal(); });
+
+// ── Full calendar render (inside modal) ──────────────────────────────────────
+function renderCalendar(){
+  const now   = new Date();
+  const year  = calYear  || now.getFullYear();
+  const month = calMonth !== undefined ? calMonth : now.getMonth();
+  calYear  = year;
+  calMonth = month;
+
+  const todayStr = now.toISOString().slice(0,10);
+  document.getElementById('cal-month-label').textContent = CAL_MONTHS[month]+' '+year;
+
+  const isCurrentMonth = (year===now.getFullYear() && month===now.getMonth());
+  const nextBtn = document.getElementById('cal-next-btn');
+  if(nextBtn) nextBtn.style.opacity = isCurrentMonth ? '.3' : '1';
+
+  // Stats
+  const daysInMonth = new Date(year,month+1,0).getDate();
+  let totalDays=0, activeDays=0;
+  for(let d=1;d<=daysInMonth;d++){
+    const ds=`${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+    if(new Date(ds)<=now){ totalDays++; if((calData[ds]||{}).count>0) activeDays++; }
+  }
+  const pct = totalDays ? Math.round(activeDays/totalDays*100) : 0;
+  const sub = document.getElementById('cal-sub');
+  if(sub) sub.textContent = `${activeDays}/${totalDays} днів · ${pct}% консистентність`;
+
+  if(calLumio){
+    if(pct>=80)      calLumio.setState('celebrating','Неймовірно!');
+    else if(pct>=50) calLumio.setState('happy','Добре!');
+    else if(pct>=20) calLumio.setState('encouraging','Вперед!');
+    else             calLumio.setState('idle');
+  }
+
+  // Grid
+  const grid = document.getElementById('cal-grid');
+  grid.innerHTML = '';
+  const firstDay = new Date(year,month,1).getDay();
+  const offset   = firstDay===0?6:firstDay-1;
+
+  for(let i=0;i<offset;i++){
+    const el=document.createElement('div');
+    el.className='cal-cell cal-empty';
+    el.style.paddingBottom='100%';
+    grid.appendChild(el);
+  }
+
+  for(let day=1;day<=daysInMonth;day++){
+    const ds       = `${year}-${String(month+1).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    const isFuture = new Date(ds)>now;
+    const isToday  = ds===todayStr;
+    const d        = calData[ds];
+    const count    = (d&&!isFuture)?d.count:0;
+    const lvl      = isFuture?'future':count===0?0:count<=2?1:count<=5?2:count<=10?3:4;
+
+    const cell=document.createElement('div');
+    cell.className=`cal-cell cal-c${lvl}${isFuture?' cal-future':''}${isToday?' cal-today':''}`;
+    cell.style.cssText='position:relative;padding-bottom:100%';
+
+    const num=document.createElement('span');
+    num.className='cal-num';
+    num.textContent=day;
+    num.style.color = lvl>=3?'rgba(255,255,255,.95)':lvl===2?'white':lvl===1?'#3730a3':isToday?'var(--c-primary)':'var(--c-muted)';
+    cell.appendChild(num);
+
+    if(isToday){
+      const dot=document.createElement('div');
+      dot.style.cssText='position:absolute;bottom:3px;left:50%;transform:translateX(-50%);width:4px;height:4px;border-radius:99px;background:var(--c-primary)';
+      cell.appendChild(dot);
+    }
+
+    if(!isFuture){
+      cell.addEventListener('mouseenter',e=>{
+        const parts=[];
+        if(d){if(d.cards)parts.push(d.cards+' карт');if(d.quizzes)parts.push(d.quizzes+' тест');if(d.minutes)parts.push(d.minutes+' хв');}
+        calTip.textContent=ds+(parts.length?'  ·  '+parts.join('  ·  '):'  ·  немає активності');
+        calTip.style.display='block';
+      });
+      cell.addEventListener('mousemove',e=>{
+        calTip.style.left=(e.clientX+14)+'px';
+        calTip.style.top =(e.clientY-34)+'px';
+      });
+      cell.addEventListener('mouseleave',()=>{calTip.style.display='none';});
+    }
+    grid.appendChild(cell);
+  }
+}
+
+function calPrev(){
+  calMonth--;
+  if(calMonth<0){calMonth=11;calYear--;}
+  renderCalendar();
+}
+function calNext(){
+  const now=new Date();
+  if(calYear===now.getFullYear()&&calMonth>=now.getMonth()) return;
+  calMonth++;
+  if(calMonth>11){calMonth=0;calYear++;}
+  renderCalendar();
+}
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+(async()=>{
+  await loadCalData();
+  const now=new Date();
+  calYear  = now.getFullYear();
+  calMonth = now.getMonth();
+  renderMiniStrip();
+
+  // Mount tiny Lumio on compact card
+  const miniWrap = document.getElementById('cal-lumio-mini');
+  if(miniWrap && typeof Lumio!=='undefined'){
+    const inst = Lumio.mount(miniWrap, 36);
+    miniWrap.querySelector('#lumio-svg')?.classList.add('cal-lumio-anim');
+    // React to today's activity
+    const todayDs = now.toISOString().slice(0,10);
+    const cnt = (calData[todayDs]||{}).count||0;
+    if(inst){
+      if(cnt>=5)       inst.setState('happy');
+      else if(cnt>=1)  inst.setState('encouraging');
+      else             inst.setState('idle');
+    }
+  }
+})();
+
+
+// ── Gamification — refreshable ────────────────────────────────────────────────
+let _lumioMounted = false;
+
+async function refreshXP(){
+  try{
+    const r = await fetch('/api/gamification',{headers:{'ngrok-skip-browser-warning':'true'}});
+    const g = await r.json();
+    const setTxt=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+    const setW  =(id,v)=>{const el=document.getElementById(id);if(el)el.style.width=v+'%';};
+    setTxt('sb-level-badge',  `Рів. ${g.level}`);
+    setTxt('hdr-level',       `Рів. ${g.level}`);
+    setTxt('sb-xp-cur',       `${g.current_xp} XP`);
+    setTxt('sb-xp-next',      `${g.xp_to_next} XP`);
+    setTxt('hero-level',       g.level);
+    setTxt('hero-xp-text',    `${g.current_xp} / ${g.xp_to_next} XP`);
+    setW ('sb-xp-fill',        g.xp_percent);
+    setW ('hero-xp-fill',      g.xp_percent);
+    document.getElementById('hdr-level')?.classList.remove('hidden');
+  }catch(e){}
+}
+
+async function refreshMissions(){
+  try{
+    const r = await fetch('/api/missions',{headers:{'ngrok-skip-browser-warning':'true'}});
+    const missions = await r.json();
+    renderMissions(missions);
+  }catch(e){}
+}
+
+async function initDashboard(){
+  try{
+    const[gR,mR,motR]=await Promise.all([
+      fetch('/api/gamification',{headers:{'ngrok-skip-browser-warning':'true'}}),
+      fetch('/api/missions',    {headers:{'ngrok-skip-browser-warning':'true'}}),
+      fetch('/api/motivation',  {headers:{'ngrok-skip-browser-warning':'true'}}),
+    ]);
+    const g=await gR.json(), missions=await mR.json(), mot=await motR.json();
+
+    const setTxt=(id,v)=>{const el=document.getElementById(id);if(el)el.textContent=v;};
+    const setW  =(id,v)=>{const el=document.getElementById(id);if(el)el.style.width=v+'%';};
+    setTxt('sb-level-badge',`Рів. ${g.level}`);
+    setTxt('hdr-level',     `Рів. ${g.level}`);
+    setTxt('sb-xp-cur',     `${g.current_xp} XP`);
+    setTxt('sb-xp-next',    `${g.xp_to_next} XP`);
+    setTxt('hero-level',     g.level);
+    setTxt('hero-xp-text',  `${g.current_xp} / ${g.xp_to_next} XP`);
+    setW ('sb-xp-fill',      g.xp_percent);
+    setW ('hero-xp-fill',    g.xp_percent);
+    document.getElementById('hdr-level')?.classList.remove('hidden');
+
+    const tier=g.avatar_tier||1;
+    const av=document.getElementById('sb-avatar');
+    if(av) av.className=av.className.replace(/avatar-t\d/,`avatar-t${tier}`);
+
+    setTxt('hero-motivation', mot.message);
+    renderMissions(missions);
+
+    if(!_lumioMounted){
+      _lumioMounted=true;
+      const heroLumio=document.getElementById('hero-lumio');
+      if(heroLumio){ const hi=Lumio.mount(heroLumio,80); if(hi) hi.setState('happy','Вітаю!'); }
+      const emptyLumio=document.getElementById('empty-lumio');
+      if(emptyLumio){ const ei=Lumio.mount(emptyLumio,60); if(ei) ei.setState('encouraging','Додай матеріал!'); }
+    }
+
+    const obR=await fetch('/api/onboarding',{headers:{'ngrok-skip-browser-warning':'true'}});
+    const ob=await obR.json();
+    if(!ob.completed) startTour();
+  }catch(e){console.error('initDashboard:',e);}
+}
+
+initDashboard();
+
+// ── Poll missions every 20s + refresh on tab focus ────────────────────────────
+setInterval(()=>{ refreshMissions(); refreshXP(); }, 20000);
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='visible'){ refreshMissions(); refreshXP(); }
+});
+
+// ── BroadcastChannel — instant refresh when material page sends signal ─────────
+if('BroadcastChannel' in window){
+  const _bc = new BroadcastChannel('ss_refresh');
+  _bc.onmessage = ()=>{ refreshMissions(); refreshXP(); };
+}
+
+// ── Missions ──────────────────────────────────────────────────────────────────
+function renderMissions(missions){
+  const done=missions.filter(m=>m.completed).length;
+  document.getElementById('mission-count-badge').textContent=`${done}/${missions.length}`;
+  document.getElementById('missions-container').innerHTML=missions.map(m=>`
+    <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:var(--r-lg);background:${m.completed?'rgba(34,197,94,.06)':'var(--c-bg)'};border:1px solid ${m.completed?'rgba(34,197,94,.2)':'var(--c-border)'}">
+      <div style="width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;flex-shrink:0;background:${m.completed?'#22c55e':'rgba(99,102,241,.1)'}">
+        ${m.completed
+          ?'<svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="white" stroke-width="2.5"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>'
+          :'<svg width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="var(--c-primary)" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>'}
+      </div>
+      <div style="flex:1;min-width:0">
+        <div style="display:flex;justify-content:space-between;margin-bottom:5px">
+          <p style="font-size:13px;font-weight:500;color:${m.completed?'#16a34a':'var(--c-text)'}">${m.title}</p>
+          <span style="font-size:11px;font-weight:600;color:#d97706;margin-left:8px;flex-shrink:0">+${m.xp} XP</span>
+        </div>
+        <div class="prog-track"><div class="prog-fill" style="width:${m.percent}%;background:${m.completed?'#22c55e':'var(--c-primary)'}"></div></div>
+        <p style="font-size:11px;color:var(--c-subtle);margin-top:3px">${m.progress}/${m.target} · ${m.desc}</p>
+      </div>
+    </div>`).join('');
+}
+
+// ── AI Chat ───────────────────────────────────────────────────────────────────
+let aiOpen=false;
+function toggleAI(){
+  aiOpen=!aiOpen;
+  document.getElementById('ai-panel').classList.toggle('open',aiOpen);
+  if(aiOpen) loadHistory();
+}
+async function loadHistory(){
+  const r=await fetch('/api/assistant/history',{headers:{'ngrok-skip-browser-warning':'true'}});
+  const h=await r.json(); if(!h.length) return;
+  const box=document.getElementById('chat-msgs');
+  box.innerHTML='';
+  h.forEach(m=>{
+    box.innerHTML+=`<div class="chat-msg-user">${m.message}</div>`;
+    box.innerHTML+=`<div class="chat-msg-ai">${m.response}</div>`;
+  });
+  box.scrollTop=box.scrollHeight;
+}
+async function sendChat(){
+  const inp=document.getElementById('chat-input');
+  const msg=inp.value.trim(); if(!msg) return; inp.value='';
+  const box=document.getElementById('chat-msgs');
+  box.innerHTML+=`<div class="chat-msg-user">${msg}</div>`;
+  box.innerHTML+=`<div class="chat-msg-ai" id="typing" style="opacity:.5">...</div>`;
+  box.scrollTop=box.scrollHeight;
+  const r=await fetch('/api/assistant/chat',{method:'POST',headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},body:JSON.stringify({message:msg})});
+  const d=await r.json();
+  document.getElementById('typing')?.remove();
+  box.innerHTML+=`<div class="chat-msg-ai">${d.response}</div>`;
+  box.scrollTop=box.scrollHeight;
+}
+function quickChat(msg){document.getElementById('chat-input').value=msg;sendChat();}
+
+// ── Onboarding Tour ───────────────────────────────────────────────────────────
+const TOUR=[
+  {title:'Ласкаво просимо!',text:'Я Lumio — твій навчальний помічник! Давай покажу як тут все працює.',lumioState:'happy'},
+  {title:'Матеріали',text:'Надішли PDF або текст у Telegram-бота. Я автоматично зроблю конспект і картки.',lumioState:'thinking'},
+  {title:'Прогрес',text:'Переглядай свої результати тестів і відстежуй активність у розділі Прогрес.',lumioState:'encouraging'},
+  {title:'Місії',text:'Виконуй щоденні місії щоб заробляти XP і підвищувати рівень!',lumioState:'celebrating'},
+  {title:'AI Асистент',text:'Клікни на кнопку внизу праворуч і я відповім на будь-яке питання про твої матеріали.',lumioState:'idle'},
+];
+let tourStep=0,tourLumio=null;
+
+function startTour(){
+  document.getElementById('tour-overlay').style.display='block';
+  document.getElementById('tour-card').style.display='block';
+  const wrap=document.getElementById('tour-card');
+  const lumioWrap=document.getElementById('tour-lumio-wrap');
+  lumioWrap.innerHTML='';
+  Lumio.mount(lumioWrap,60);
+  tourLumio=wrap;
+  renderTourStep();
+}
+function renderTourStep(){
+  const s=TOUR[tourStep];
+  document.getElementById('tour-title').textContent=s.title;
+  document.getElementById('tour-text').textContent=s.text;
+  document.getElementById('tour-prev').style.visibility=tourStep===0?'hidden':'visible';
+  document.getElementById('tour-next').textContent=tourStep===TOUR.length-1?'Почати!':'Далі →';
+  if(tourLumio) Lumio.setState(s.lumioState);
+  // Dots
+  document.getElementById('tour-dots').innerHTML=TOUR.map((_,i)=>`<div class="tour-dot ${i===tourStep?'active':''}"></div>`).join('');
+  // Position card center
+  const card=document.getElementById('tour-card');
+  card.style.top='50%'; card.style.left='50%'; card.style.transform='translate(-50%,-50%)';
+}
+function tourNext(){tourStep<TOUR.length-1?tourStep++&&renderTourStep():skipTour();}
+function tourPrev(){if(tourStep>0){tourStep--;renderTourStep();}}
+async function skipTour(){
+  document.getElementById('tour-overlay').style.display='none';
+  document.getElementById('tour-card').style.display='none';
+  await fetch('/api/onboarding/complete',{method:'POST',headers:{'ngrok-skip-browser-warning':'true'}});
+  Toast.xp(50);
+}
+
+// ── Material CRUD ─────────────────────────────────────────────────────────────
+function startRename(uuid,el){const i=el.nextElementSibling;i.value=el.textContent.trim();el.classList.add('hidden');i.classList.remove('hidden');i.focus();}
+async function saveRename(uuid,input){const el=input.previousElementSibling;input.classList.add('hidden');el.classList.remove('hidden');const t=input.value.trim();if(!t||t===el.textContent.trim())return;el.textContent=t;await fetch('/api/material/rename',{method:'POST',headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},body:JSON.stringify({uuid,title:t})});Toast.success('Назву збережено');}
+async function toggleFav(uuid,btn){await fetch('/api/material/favorite',{method:'POST',headers:{'Content-Type':'application/json','ngrok-skip-browser-warning':'true'},body:JSON.stringify({uuid})});Toast.success('Оновлено');}
+async function deleteMat(uuid,btn){if(!confirm('Видалити матеріал?'))return;const r=await fetch(`/api/material/${uuid}`,{method:'DELETE',headers:{'ngrok-skip-browser-warning':'true'}});if((await r.json()).ok){btn.closest('.card').remove();Toast.success('Видалено');}}
+function sortMats(by){const l=document.getElementById('mats-list');if(!l)return;[...l.querySelectorAll('[data-title]')].sort((a,b)=>by==='name'?a.dataset.title.localeCompare(b.dataset.title):by==='created'?b.dataset.created.localeCompare(a.dataset.created):b.dataset.opened.localeCompare(a.dataset.opened)).forEach(r=>l.appendChild(r));}
+function filterMats(v){document.querySelectorAll('[data-title]').forEach(r=>r.style.display=r.dataset.title.toLowerCase().includes(v.toLowerCase())?'':'none');}
+
+// ── Search ────────────────────────────────────────────────────────────────────
+let sTimer;
+function handleSearch(v){clearTimeout(sTimer);const d=document.getElementById('search-drop');if(!v.trim()){d.style.display='none';return;}sTimer=setTimeout(async()=>{const r=await fetch(`/api/search?q=${encodeURIComponent(v)}`,{headers:{'ngrok-skip-browser-warning':'true'}});const data=await r.json();if(!data.results.length){d.style.display='none';return;}d.innerHTML=data.results.map(r=>`<a href="/m/${r.uuid}?token=${TOKEN}" style="display:flex;align-items:center;gap:10px;padding:10px 14px;text-decoration:none;border-bottom:1px solid var(--c-border)"><span style="font-size:13px;color:var(--c-text)">${r.title}</span></a>`).join('');d.style.display='block';},300);}
+document.addEventListener('click',e=>{if(!e.target.closest('#search-inp')&&!e.target.closest('#search-drop'))document.getElementById('search-drop').style.display='none';});
+</script>
+</body>
+</html>
